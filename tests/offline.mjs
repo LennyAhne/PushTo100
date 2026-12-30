@@ -69,10 +69,11 @@ test("A failed install leaves the working shell untouched and a successful updat
   assert.equal(files.size,2)
   assert(!/indexedDB|localStorage/.test(source))
 })
-test("All launch assets stay inside this directory, without a backend, tracker, or remote runtime",()=>{
+test("All launch assets stay inside this directory, without a required backend, tracker, or remote runtime",()=>{
   for(const file of ['app.css','app.js','index.html','manifest.webmanifest','sw.js']){
     const code=text(file)
-    assert(!/chatgpt|openai|\/api\/|\.workers\.dev|api[_-]?key|ghp_|github_pat_/i.test(code))
+    if(!["app.js","index.html"].includes(file))assert(!/\.workers\.dev/i.test(code))
+    assert(!/chatgpt|openai|\/api\/|api[_-]?key|ghp_|github_pat_/i.test(code))
     assert(!/(?:src|href)=["']\/|url\(["']?\//.test(code))
   }
   for(const file of JSON.parse(text('manifest.webmanifest')).icons)assert(existsSync(new URL(file.src,root)))

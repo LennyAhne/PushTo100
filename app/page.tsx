@@ -1,5 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react"
+import {PushSettings,usePush} from "./Push"
+import {Bell} from "lucide-react"
 import {CalendarDays,Check,ChevronRight,CloudCheck,CloudOff,Dices,Download,Flag,Info,Minus,Plus,RotateCcw,Settings,Smartphone,Snowflake,Target,Trash2,Trophy,Zap} from "lucide-react"
 import {type Entry,clampDay,asDate,dateLong,daysText,FIRST,format,goal,LAST,monday,range,repsText,summarize,today,update,week} from "@/lib/challenge"
 import {Modal,usePageArrival,usePresentation} from "./Presentation"
@@ -13,7 +15,7 @@ import {DicePreview,DieScene} from "./DieScene"
 import {ActivityRing} from "./ActivityRing"
 import {Achievements,Days,getBadges,History} from "./History"
 
-type DialogType="entry"|"log"|"settings"|"year"|"ice"|"streak"|"roll"|"install"
+type DialogType="push"|"entry"|"log"|"settings"|"year"|"ice"|"streak"|"roll"|"install"
 type Toast={label:string,id?:string}
 function confetti(){
   const target=document.querySelector("dialog[open]:not([data-closing])")||document.body
@@ -55,6 +57,7 @@ export default function PushTo100(){
   const toastTimer=useRef(0)
   const [nonce,setNonce]=useState(0)
   const s=summarize(data,now),count=s.totals[n]||0,target=goal(data.plan,n)
+  const push=usePush(ready,now,s)
   const finished=count>=target,hasIce=s.frozen.has(n),finalWeek=idx===51
   const rolled=s.rolls.has(idx),increment=(data.plan[idx+1]||target)-target
   const needsRoll=ready&&!warmup&&!finalWeek&&!rolled
@@ -158,7 +161,7 @@ export default function PushTo100(){
     }catch{setTiltNote("Der Browser konnte die Neigung nicht freigeben. Du kannst die Auswahl weiterhin ziehen.")}
   }
   const quick=target<25?[1,5,10]:[5,10,20]
-  const labels={entry:"Satz eintragen",log:"Tagesverlauf",settings:"Einstellungen",year:"Jahresziel",ice:"Dein Freeze",streak:"Dein Streak",roll:"Wochenwurf",install:"Zum Home-Bildschirm"}
+  const labels={push:"Mitteilungen",entry:"Satz eintragen",log:"Tagesverlauf",settings:"Einstellungen",year:"Jahresziel",ice:"Dein Freeze",streak:"Dein Streak",roll:"Wochenwurf",install:"Zum Home-Bildschirm"}
   return <div className={'app'+(reduced?' reduced':'')} onClickCapture={e=>{capture(e);if(panel?.closing)e.stopPropagation()}} onPointerMove={e=>{
     if(reduced||e.pointerType!=="mouse")return
     const card=(e.target as Element).closest<HTMLElement>(".glass")
@@ -250,6 +253,7 @@ export default function PushTo100(){
         </div>
         <button className="primary" disabled={!ready} onClick={()=>entry(selected)}><Plus/>Satz eintragen</button>
       </>}
+      {modal==="push"&&<PushSettings push={push}/>}
       {modal==="settings"&&<>
         <h2>Einstellungen</h2>
         <div className="inset">
@@ -259,6 +263,7 @@ export default function PushTo100(){
         </div>
         <p className="tilt-info" role="status">{tiltNote||(tilt&&reduced?"Aktiviere Animationen für bewegte Lichtreflexe.":tilt?"Neige dein Gerät für Lichtreflexe am Glasrand. Die Neigung wird nur auf deinem Gerät verarbeitet.":"Halte die Auswahl gedrückt und ziehe sie nach links oder rechts. Du kannst den Finger dabei weit über die Leiste bewegen. Beim Loslassen öffnet sich der markierte Tab.")}</p>
         <div className="inset">
+          <button className="list-row" disabled={!ready} onClick={()=>show("push")}><Bell/>Mitteilungen<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("install")}><Smartphone/>Zum Home-Bildschirm<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("year")}><Info/>So läuft die Challenge<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("ice")}><Snowflake/>Streak-Schutz<ChevronRight/></button>
@@ -266,6 +271,7 @@ export default function PushTo100(){
           <Restore ready={ready} restore={restore} previous={previous}/>
           <button className="list-row" onClick={exportFile} disabled={!ready}><Download/>Trainingsdaten als CSV</button>
         </div>
+        {push.status&&<p className="footnote">{push.status}</p>}
         <p className="footnote">{notice?<CloudOff/>:<CloudCheck/>} {notice||("Auf diesem Gerät · "+offline)}</p>
         <p className="footnote">Sichere deinen Stand vor einem Gerätewechsel oder dem Löschen von App-Daten. Alle Tage folgen der deutschen Zeit.</p>
         <p className="footnote">Vibration ist nur auf unterstützten Geräten verfügbar.</p>

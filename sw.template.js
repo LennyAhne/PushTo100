@@ -33,3 +33,27 @@ self.addEventListener("fetch", event => {
     return saved || fetch(request)
   })())
 })
+
+self.addEventListener("push",event=>{
+  const copy={
+    daily:"Zeit für deine Liegestütze. Packst du heute dein Tagesziel?",
+    streak:"Bleib dran! Schütze heute noch deine Serie.",
+    roll:"Der Wochenwurf wartet auf dich. Würfle dein nächstes Ziel!",
+    test:"Die Testmitteilung ist angekommen."
+  }
+  let kinds=[]
+  try{kinds=event.data.json().kinds.filter(k=>Object.hasOwn(copy,k))}catch{}
+  const body=kinds.map(k=>copy[k]).join(" ")||"Dein Training wartet auf dich."
+  event.waitUntil(self.registration.showNotification("PushTo100",{
+    body,icon:new URL("push-192.png",base).href,tag:"push100-"+kinds.join("-")
+  }))
+})
+self.addEventListener("notificationclick",event=>{
+  event.notification.close()
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true})
+    const app=windows.find(w=>w.url.startsWith(base))
+    if(app)return app.focus()
+    return self.clients.openWindow(base)
+  })())
+})
