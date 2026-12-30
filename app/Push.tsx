@@ -9,7 +9,7 @@ type Config={host:string,id:string,times:Times,enabled:boolean}
 const labels={daily:"Tagesziel",streak:"Streak schützen",roll:"Wochenwurf"}
 type Signals={skip:number,warnUntil:number,rolled:number}
 function read():Config{
-  try{const item=localStorage.getItem(key);if(item)return JSON.parse(item)}catch{}
+  try{const item=localStorage.getItem(key);if(item){const c=JSON.parse(item);if(c.host===pushHost)return c}}catch{}
   return {host:pushHost,id:"",times:defaults,enabled:false}
 }
 function valid(host:string){return /^https:\/\/[a-z\d-]+\.[a-z\d-]+\.workers\.dev$/.test(host)}
