@@ -15,7 +15,7 @@ Auf dem bisherigen Gerät unter Einstellungen „Backup speichern“ wählen. Di
 
 ## Speicherung und Datenschutz
 
-Trainingsdaten bleiben im lokalen Browser- oder App-Speicher. Es gibt keine Benutzerkonten, Analyse-Skripte oder Trainings-API. Das Hosting liefert nur statische Dateien aus. Andere Geräte erhalten keine automatische Kopie. Regelmäßig eine private Sicherung außerhalb der App ablegen, insbesondere vor einem Gerätewechsel oder dem Löschen von App oder Website-Daten. Sicherungen gehören nie in das öffentliche Repository.
+Ohne Liga bleiben Trainingsdaten im lokalen Browser- oder App-Speicher. Mit Liga wird der Trainingsstand einschließlich Plan und Einstellungen bei Cloudflare synchronisiert. Die Anmeldung erfolgt über Firebase. Die E-Mail ist für andere Mitglieder nicht sichtbar. Regelmäßig eine private Sicherung außerhalb der App ablegen, insbesondere vor einem Gerätewechsel oder dem Löschen von App oder Website-Daten. Sicherungen gehören nie in das öffentliche Repository.
 
 ## Bereitstellung
 
@@ -43,3 +43,7 @@ Die Web-App funktioniert ohne Anmeldung und ohne Push-Dienst. Für die optionale
 Auf iOS zuerst über das Home-Bildschirm-Symbol öffnen, dann Einstellungen → Mitteilungen. Die Zeiten gelten für Berlin. Der Wochenwurf erfolgt jeweils am ersten Tag eines Challenge-Blocks von sieben Tagen. Die Streak-Warnung setzt eine aktive Serie voraus. Die Testmitteilung benötigt Internet. Zustellung und Zeitpunkt hängen auch von Netzwerk, Fokus und den Mitteilungseinstellungen ab.
 
 Der Dienst erhält erst beim Einschalten die Push-Subscription und den Versandplan mit Ausnahmen, aus denen sich ein erledigtes Ziel, Freeze oder Wurf bzw. eine aktive Serie ableiten lassen. Er speichert keine Satzzahlen oder Trainingshistorie. Nach Änderungen ohne Internet die App online öffnen, um veraltete Erinnerungen zu vermeiden. Unter Mitteilungen ausschalten wird der Plan samt Schlüsseln beim Dienst gelöscht. Gerätetoken und Push-Einstellungen sind nicht Bestandteil des Trainingsbackups.
+
+## Freundesliga
+
+Im Worker FIREBASE_KEY (Web-API-Key des Firebase-Projekts) und OWNER_EMAIL (private Admin-Adresse) als Secrets setzen. Der Web-API-Key wird für den Firebase-Client ausgeliefert und ist kein Zugangsgeheimnis. Nur für Firebase Authentication und Token Service freigeben. E-Mail/Passwort in Firebase aktivieren. Zugriff auf die Liga nur nach E-Mail-Bestätigung und gültiger Einladung. Die bestätigte Admin-Adresse kann beim ersten Beitritt das Codefeld leer lassen. Ohne Konfiguration bleibt der Dienst geschlossen. Das SQLite Durable Object LEAGUE ist getrennt von den Push-Abos. Nur eigene Backups importieren. Auch nach der Abmeldung bleiben nach Konto getrennte lokale Daten auf dem Gerät. Auf gemeinsam genutzten Geräten Browserdaten nach externem Backup und erfolgreicher Synchronisierung löschen.

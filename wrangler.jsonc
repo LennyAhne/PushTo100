@@ -3,7 +3,7 @@
   "main":"push/worker.mjs",
   "compatibility_date":"2026-05-22",
   "workers_dev":true,
-  "durable_objects":{"bindings":[{"name":"ALARMS","class_name":"Reminder"}]},
-  "migrations":[{"tag":"v1","new_sqlite_classes":["Reminder"]}],
+  "durable_objects":{"bindings":[{"name":"LEAGUE","class_name":"LeagueStore"},{"name":"ALARMS","class_name":"Reminder"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Reminder"]},{"tag":"v2","new_sqlite_classes":["LeagueStore"]}],
   "observability":{"enabled":false}
 }

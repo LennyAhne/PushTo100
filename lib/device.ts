@@ -4,7 +4,7 @@ import {makePlan,update,type Mutation,type Data} from "./challenge"
 export type Snapshot=Data&{preferences:Preferences}
 export type DeviceRecord={revision:number,current:Snapshot,previous?:Snapshot}
 // This key and database are deliberately independent of the app shell version.
-export const KEY="pushto100-2027:device:v1"
+export const KEY="pushto100-2027:device:v1"+((()=>{try{return globalThis.localStorage?.getItem("league-user")?":"+localStorage.getItem("league-user"):""}catch{return ""}})())
 
 export function fresh(motion:boolean):DeviceRecord{
   return {revision:1,current:{plan:makePlan(),rows:[],preferences:{motion,vibrate:true,tilt:false}}}

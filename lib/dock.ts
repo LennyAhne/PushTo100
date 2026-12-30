@@ -2,11 +2,11 @@ export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n))
 
 // A captured pointer can travel anywhere on the screen. Only its current
 // horizontal position chooses the tab, for both preview and release.
-export function dockTarget(clientX:number,left:number,step:number){
+export function dockTarget(clientX:number,left:number,step:number,count=3){
   const at=(clientX-left)/step-.5
-  const edge=clamp(at,0,2)
+  const edge=clamp(at,0,count-1)
   const position=edge+.042*Math.tanh((at-edge)*3)
-  return {position,slot:clamp(Math.floor(at+.5),0,2)}
+  return {position,slot:clamp(Math.floor(at+.5),0,count-1)}
 }
 
 // The glass uses one sample per pixel. Reflect the brightness and blue tones

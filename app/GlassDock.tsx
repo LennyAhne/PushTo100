@@ -1,11 +1,11 @@
 "use client"
 import {useCallback,useEffect,useLayoutEffect,useRef,type KeyboardEvent,type PointerEvent,type CSSProperties} from "react"
-import {Target,ChartNoAxesColumn,Trophy} from "lucide-react"
+import {Medal,Target,ChartNoAxesColumn,Trophy} from "lucide-react"
 import {clamp,dockTarget} from "@/lib/dock"
 import {dockSpring,settleTime} from "@/lib/motion"
 import {mountReflections} from "./reflections"
 
-export const tabs=[{name:"Heute",Icon:Target},{name:"Verlauf",Icon:ChartNoAxesColumn},{name:"Erfolge",Icon:Trophy}]
+export const tabs=[{name:"Heute",Icon:Target},{name:"Verlauf",Icon:ChartNoAxesColumn},{name:"Ranking",Icon:Medal},{name:"Erfolge",Icon:Trophy}]
 type Press={id:number,left:number,top:number,step:number,down:number,time:number,dragging:boolean}
 type Props={active:number,select:(i:number,source:HTMLElement,dragged?:boolean)=>void,reduced:boolean,tilt:boolean}
 
@@ -95,7 +95,7 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
   },[active,settle,tilt])
   function preview(e:PointerEvent<HTMLElement>,p:Press){
     const node=e.currentTarget
-    const {position,slot}=dockTarget(e.clientX,p.left,p.step)
+    const {position,slot}=dockTarget(e.clientX,p.left,p.step,tabs.length)
     const m=motion.current
     if(!p.dragging&&Math.abs(e.clientX-p.down)>3){
       p.dragging=true
@@ -111,7 +111,7 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
     const over=String(slot)
     if(node.dataset.hovering!==over)node.dataset.hovering=over
     node.style.setProperty("--swell",String(p.dragging?Math.abs(Math.sin(m.position*Math.PI))*.055:0))
-    glass.current?.point(clamp(position-1,-1.45,1.45),clamp((e.clientY-p.top)/23,-1,1),true)
+    glass.current?.point(clamp(position-1.5,-1.45,1.45),clamp((e.clientY-p.top)/23,-1,1),true)
   }
   function down(e:PointerEvent<HTMLElement>){
     if(!e.isPrimary||e.button!==0||press.current)return
@@ -135,7 +135,7 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
     const p=press.current
     if(!p||e.pointerId!==p.id)return
     suppressUntil.current=performance.now()+500
-    const {slot}=dockTarget(e.clientX,p.left,p.step)
+    const {slot}=dockTarget(e.clientX,p.left,p.step,tabs.length)
     // Let a stationary hold lose its momentum without changing the target.
     if(p.dragging)motion.current.speed*=clamp(1-(e.timeStamp-p.time)/70,0,1)
     release()
@@ -150,7 +150,7 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
     if(e.key==="Escape"){release();settle(active);return}
     const buttons=Array.from(e.currentTarget.querySelectorAll("button"))
     const i=buttons.indexOf(e.target as HTMLButtonElement)
-    const next=({ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2} as Record<string,number>)[e.key]
+    const next=({ArrowRight:(i+1)%4,ArrowLeft:(i+3)%4,Home:0,End:3} as Record<string,number>)[e.key]
     if(next===undefined||e.altKey||e.metaKey||e.ctrlKey)return
     e.preventDefault()
     buttons[next].focus({preventScroll:true})

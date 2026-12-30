@@ -1,3 +1,4 @@
+import {League,useLeague} from "./League"
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react"
 import {PushSettings,usePush} from "./Push"
@@ -45,7 +46,8 @@ export default function PushTo100(){
   const {motion,vibrate:vibration,tilt}=data.preferences
   const reduced=!motion
   const now=raw??FIRST,n=clampDay(now),warmup=now<0,over=now>LAST,idx=week(n)
-  const [tab,setTab]=useState(0)
+  const [tab,setTab]=useState(location.hash.startsWith("#liga")?2:0)
+  const league=useLeague(data,ready,restore,tab===2)
   const [selected,selectDay]=useState(n),[input,setInput]=useState("10")
   const [toast,setToast]=useState<Toast|null>(null)
   const [rolling,setRolling]=useState(false),[result,setResult]=useState(0)
@@ -226,7 +228,8 @@ export default function PushTo100(){
           </div>
         </div>}
         {tab===1&&<History now={n} s={s} onSelect={openLog}/>}
-        {tab===2&&<Achievements now={n} s={s}/>}
+        {tab===2&&<League {...league}/>}
+        {tab===3&&<Achievements now={n} s={s}/>}
       </main>
     </div>
     </div>

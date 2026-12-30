@@ -1,3 +1,5 @@
+import {leagueRequest} from "./league.mjs"
+export {LeagueStore} from "./league.mjs"
 import {buildPushPayload} from "@block65/webcrypto-web-push"
 import {next,valid,validAddress} from "./schedule.mjs"
 const site="https://lennyahne.github.io"
@@ -7,6 +9,10 @@ export default {
   async fetch(req,env){
     if(req.headers.get("Origin")!==site)return reply({},403)
     if(req.method==="OPTIONS")return new Response(null,{headers})
+    if(new URL(req.url).pathname==="/league-config")return reply({key:env.OWNER_EMAIL?env.FIREBASE_KEY:null})
+    if(new URL(req.url).pathname==="/league"){
+      try{const response=await leagueRequest(req,env);return reply(await response.json(),response.status)}catch{return reply({error:"Liga momentan nicht erreichbar."},503)}
+    }
     const id=req.headers.get("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]
     if(!id||req.method!=="POST"||Number(req.headers.get("Content-Length")||Infinity)>4096)return reply({},400)
     return env.ALARMS.get(env.ALARMS.idFromName(id)).fetch(req)
