@@ -31,3 +31,33 @@ test("Einladung, Isolation, Sperre und konkurrierende Geräte",async()=>{
  await call("owner","toggle",{pid:a.pid})
  assert.equal((await call("a","sync")).status,403)
 })
+
+test("Privater Einladungsbeitritt ohne Mail und Admin dauerhaft an UID gebunden",async()=>{
+ const {leagueRequest}=await import("../push/league.mjs")
+ const db=new DatabaseSync(":memory:")
+ const store=new LeagueStore({storage:{sql:{exec:(sql,...args)=>db.prepare(sql).all(...args)}}})
+ const env={FIREBASE_KEY:"test",OWNER_EMAIL:"owner@example.invalid",OWNER_UID:"owner",LEAGUE:{idFromName:v=>v,get:()=>({fetch:(_,options)=>store.fetch(new Request("https://internal/",options))})}}
+ const accounts={owner:{localId:"owner",email:"owner@example.invalid",emailVerified:false},impostor:{localId:"not-owner",email:"owner@example.invalid",emailVerified:true},friend:{localId:"friend",email:"friend@example.invalid",emailVerified:false},other:{localId:"other",email:"other@example.invalid",emailVerified:true}}
+ const original=globalThis.fetch
+ globalThis.fetch=async(_,options)=>{
+   const user=accounts[JSON.parse(options.body).idToken]
+   return user?Response.json({users:[user]}):Response.json({error:"invalid"},{status:400})
+ }
+ try{
+   const call=(token,body,config=env)=>leagueRequest(new Request("https://test.invalid/league",{method:"POST",headers:{authorization:"Bearer "+token},body:JSON.stringify(body)}),config)
+   assert.equal((await call("owner",{action:"join",name:"Owner"},{...env,OWNER_UID:""})).status,503)
+   assert.equal((await call("impostor",{action:"join",name:"Impostor"})).status,400)
+   assert.equal((await call("fake",{action:"join",name:"Fake"})).status,401)
+   assert.equal((await call("friend",{action:"join",name:"Friend"})).status,400)
+   assert.equal((await (await call("owner",{action:"join",name:"Owner"})).json()).owner,true)
+   const {invites:[{code}]}=await (await call("owner",{action:"invite"})).json()
+   const friend=await (await call("friend",{action:"join",name:"Friend",code})).json()
+   assert.equal(friend.owner,false)
+   assert.equal(friend.players.length,2)
+   assert.equal(friend.invites.length,0)
+   assert.equal((await call("friend",{action:"login"})).status,200)
+   assert.equal((await call("friend",{action:"invite"})).status,403)
+   assert.equal((await call("other",{action:"join",name:"Other",code})).status,400)
+   assert(!JSON.stringify(friend).includes("@example.invalid"))
+ }finally{globalThis.fetch=original}
+})

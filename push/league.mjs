@@ -4,7 +4,7 @@ import {readBackup} from "../lib/backup.ts"
 const result=(data,status=200)=>Response.json(data,{status})
 const fail=(error,status=400)=>result({error},status)
 export async function leagueRequest(req,env){
-  if(!env.FIREBASE_KEY||!env.OWNER_EMAIL)return fail("Liga noch nicht freigeschaltet.",503)
+  if(!env.FIREBASE_KEY||!env.OWNER_EMAIL||!env.OWNER_UID)return fail("Liga noch nicht freigeschaltet.",503)
   if(req.method!=="POST"||Number(req.headers.get("content-length"))>1500000)return fail("Anfrage ungültig.")
   const token=req.headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1]
   if(!token)return fail("Anmeldung erforderlich.",401)
@@ -12,12 +12,12 @@ export async function leagueRequest(req,env){
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:token})})
   if(!auth.ok)return fail("Bitte erneut anmelden.",401)
   const user=(await auth.json()).users?.[0]
-  if(!user?.emailVerified||!user.localId)return fail("Bitte bestätige zuerst deine E-Mail.",403)
+  if(!user?.localId||!user.email||user.disabled)return fail("Bitte erneut anmelden.",401)
   const text=await req.text()
   if(text.length>1500000)return fail("Trainingsstand zu groß.")
   const body=JSON.parse(text)
   const obj=env.LEAGUE.get(env.LEAGUE.idFromName("2027"))
-  return obj.fetch("https://internal/",{method:"POST",body:JSON.stringify({uid:user.localId,owner:user.email.toLowerCase()===env.OWNER_EMAIL.trim().toLowerCase(),body})})
+  return obj.fetch("https://internal/",{method:"POST",body:JSON.stringify({uid:user.localId,owner:user.localId===env.OWNER_UID.trim()&&user.email.toLowerCase()===env.OWNER_EMAIL.trim().toLowerCase(),body})})
 }
 export function score(data,day){
   const sums=[0,0,0,0,0],days=new Set()

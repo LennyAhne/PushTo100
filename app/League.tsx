@@ -92,11 +92,6 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
       }
       account ||= await auth("signInWithPassword",{email,password,returnSecureToken:true})
       const {idToken,localId,refreshToken}=account
-      const {users}=await auth("lookup",{idToken})
-      if(!users[0]?.emailVerified){
-        await auth("sendOobCode",{requestType:"VERIFY_EMAIL",idToken})
-        msg("Bestätige die E-Mail und tippe danach erneut auf Beitreten.");return
-      }
       await post(endpoint,{action:mode,name,code},idToken)
       if(mode==="join"&&!user()&&data.rows.length&&!storage().getItem(localKey+":"+localId)&&confirm("Dein bisheriges Training in dieses Konto kopieren? Die lokale Kopie bleibt erhalten.")){
         storage().setItem(localKey+":"+localId,JSON.stringify({revision:1,current:data}))
@@ -128,12 +123,12 @@ export function League({board,note,busy,logged,sync,enter,logout}:ReturnType<typ
       <div className="league-head"><h2>Freundesliga</h2>{logged?<button aria-label="Aktualisieren" disabled={busy} onClick={()=>sync()}><RefreshCw size={19}/></button>:<Users/>}</div>
       {!logged?<form onSubmit={e=>{e.preventDefault();enter(new FormData(e.currentTarget),(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="reset"?"reset":join?"join":"login")}}>
         <div className="segments" data-index={Number(join)}>{["Anmelden","Beitreten"].map((x,i)=><button type="button" aria-pressed={join===!!i} key={x} onClick={()=>toggle(!!i)}>{x}</button>)}</div>
-        {join&&<><input aria-label="Einladungscode" placeholder="Einladungscode" name="code" defaultValue={code}/><input aria-label="Benutzername" name="name" required placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
-        <input aria-label="E-Mail" name="email" type="email" required autoComplete="email" placeholder="E-Mail"/>
+        {join&&<><input aria-label="Einladungscode" placeholder="Einladungscode" name="code" defaultValue={code}/><input aria-label="Benutzername" name="name" required pattern="[a-zA-Z0-9_.\-]{2,20}" title="2–20 Zeichen, ohne Leerzeichen" placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
+        <input aria-label="E-Mail" name="email" type="email" required autoCapitalize="none" autoComplete="email" placeholder="E-Mail"/>
         <input aria-label="Passwort" name="password" type="password" required minLength={8} autoComplete={join?"new-password":"current-password"} placeholder="Passwort · mind. 8 Zeichen"/>
         <button className="primary" disabled={busy}>{join?"Beitreten":"Anmelden"}</button>
         {!join&&<button value="reset" formNoValidate disabled={busy}>Passwort vergessen?</button>}
-        <p>Nur mit Einladung. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
+        <p>Privater Einladungslink statt Bestätigungsmail. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
       </form>:board&&<>
         <div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>
         <div className="segments three" data-index={metric}>{["Liegestütze","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>

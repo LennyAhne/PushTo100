@@ -9,7 +9,7 @@ export default {
   async fetch(req,env){
     if(req.headers.get("Origin")!==site)return reply({},403)
     if(req.method==="OPTIONS")return new Response(null,{headers})
-    if(new URL(req.url).pathname==="/league-config")return reply({key:env.OWNER_EMAIL?env.FIREBASE_KEY:null})
+    if(new URL(req.url).pathname==="/league-config")return reply({key:env.OWNER_EMAIL&&env.OWNER_UID?env.FIREBASE_KEY:null})
     if(new URL(req.url).pathname==="/league"){
       try{const response=await leagueRequest(req,env);return reply(await response.json(),response.status)}catch{return reply({error:"Liga momentan nicht erreichbar."},503)}
     }
