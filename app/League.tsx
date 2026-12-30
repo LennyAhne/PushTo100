@@ -3,6 +3,7 @@ import {Medal,Users,ChevronLeft,ChevronRight,Copy,Crown,RefreshCw} from "lucide-
 import {pushHost} from "./push-host"
 import {KEY,type Snapshot} from "../lib/device"
 import {today} from "../lib/challenge"
+import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
 
 type Player={name:string,pid:string,sums:number[],days:number,streak:number}
 type Board={players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
@@ -28,14 +29,6 @@ async function auth(method:string,body:object){
   }
   return post("https://identitytoolkit.googleapis.com/v1/accounts:"+method+"?key="+firebaseKey,body)
 }
-function merge(base:Snapshot|null,local:Snapshot,remote:Snapshot){
-  const before=new Set(base?.rows.map(r=>r.id))
-  const kept=new Set(local.rows.map(r=>r.id))
-  const rows=new Map(remote.rows.filter(r=>!before.has(r.id)||kept.has(r.id)).map(r=>[r.id,r]))
-  for(const r of local.rows)if(!before.has(r.id))rows.set(r.id,r)
-  return {...remote,rows:[...rows.values()],preferences:base&&JSON.stringify(base.preferences)!==JSON.stringify(local.preferences)?local.preferences:remote.preferences}
-}
-const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 function changeAccount(uid:string,refresh:string){
   if(uid){storage().setItem("league-user",uid);storage().setItem("league-session",refresh)}
   else{storage().removeItem("league-session");storage().removeItem("league-user")}
@@ -45,15 +38,24 @@ function changeAccount(uid:string,refresh:string){
 export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void,open:boolean){
   const [board,set]=useState<Board|null>(null),[note,msg]=useState(""),[busy,wait]=useState(false)
   const [logged,login]=useState(()=>{try{return !!user()}catch{return false}})
-  const live=useRef(data),running=useRef(false),session=useRef({token:"",until:0})
+  const live=useRef(data),running=useRef(false),pending=useRef(false),retry=useRef(0),session=useRef({token:"",until:0})
   live.current=data
   async function run(fn:()=>Promise<void>){
     if(running.current)return
     running.current=true;wait(true);msg("")
     try{await fn()}catch(e){if((e as Error).message==="Zugang gesperrt.")set(null);msg(e instanceof TypeError?"Keine Verbindung. Training bleibt lokal gespeichert.":(e as Error).message)}
-    finally{running.current=false;wait(false)}
+    finally{
+      running.current=false;wait(false)
+      if(pending.current){
+        pending.current=false
+        clearTimeout(retry.current)
+        retry.current=window.setTimeout(()=>void sync(),120)
+      }
+    }
   }
   function sync(action="sync",args:object={}){
+    // A set entered while a request is in flight must not be dropped.
+    if(running.current&&action==="sync"){pending.current=true;return Promise.resolve()}
     return run(async()=>{
       if(!ready||!logged||KEY!==localKey+":"+user())return
       if(Date.now()>session.current.until){
@@ -68,12 +70,13 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
       if(KEY!==localKey+":"+user())return
       set(result)
       if(action!=="sync"||!result.data)return
-      const next=same(result.data,sent)?live.current:merge(base?.data||null,live.current,result.data)
+      const next=sameSnapshot(result.data,sent)?live.current:mergeLeagueSnapshot(base?.data||null,live.current,result.data)
       storage().setItem(baseKey,JSON.stringify({rev:result.rev,data:result.data}))
-      if(!same(next,live.current))restore(next)
-      else if(!same(next,result.data))setTimeout(()=>void sync(),500)
+      if(!sameSnapshot(next,live.current))restore(next)
+      if(!sameSnapshot(next,result.data))pending.current=true
     })
   }
+  useEffect(()=>()=>{clearTimeout(retry.current)},[])
   useEffect(()=>{
     if(!logged||!ready)return
     const refresh=()=>{if(!document.hidden)void sync()}
@@ -101,7 +104,7 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
   }
   return {board,note,busy,logged,sync,enter,logout:()=>{login(false);changeAccount("","")}}
 }
-export function League({board,note,busy,logged,sync,enter,logout}:ReturnType<typeof useLeague>){
+export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType<typeof useLeague>&{day:number}){
   const code=location.hash.split("=")[1]||""
   const [join,toggle]=useState(!!code),[period,periodSet]=useState(1+[90,181,273].filter(n=>today()>=n).length)
   const [metric,metricSet]=useState(0),[detail,select]=useState(""),[copied,copy]=useState("")
@@ -131,6 +134,7 @@ export function League({board,note,busy,logged,sync,enter,logout}:ReturnType<typ
         <p>Privater Einladungslink statt Bestätigungsmail. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
       </form>:board&&<>
         <div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>
+        {day<0&&<p>Warm-up bis 31.12. · Das Ranking startet am 1. Januar.</p>}
         <div className="segments three" data-index={metric}>{["Liegestütze","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>
         {metric!==0&&<p>{metric===1?"Trainingstage im ganzen Jahr":"Aktuelle Serie in Tagen"} · unabhängig von der Season</p>}
         <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>select(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>

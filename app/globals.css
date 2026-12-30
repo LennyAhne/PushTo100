@@ -637,8 +637,19 @@ dialog::backdrop{background:#12274526;backdrop-filter:blur(13px) saturate(118%);
   .game-modal .sheet{max-height:calc(100dvh - 2 * max(env(safe-area-inset-top),env(safe-area-inset-bottom)) - 10px)}
   .shell{padding-top:max(calc(env(safe-area-inset-top) + 10px),20px)}
 }
+/* Let the installed WebView's layout viewport determine the scroll bounds.
+   Do not reserve a bottom spacer: only the content padding and floating dock
+   respect the safe area. Avoid 100vh/lvh in standalone, where Safari may
+   report screen height rather than the actual layout viewport. */
+@media(display-mode:standalone){
+  html,body,#root,.app{height:100%;min-height:0}
+  .scrollport{height:100%;min-height:0}
+  dialog{max-height:100%}
+  .sheet{max-height:calc(100% - env(safe-area-inset-top) - 8px)}
+  .game-modal .sheet{max-height:calc(100% - 2 * max(env(safe-area-inset-top),env(safe-area-inset-bottom)) - 10px)}
+}
 /* A short blue blend into the native home-indicator area prevents a hard
-   colour seam even on Safari versions that only paint its solid fallback. */
+   colour seam on older installed icons whose native viewport is letterboxed. */
 @media(max-width:760px) and (display-mode:standalone){
   html{background-image:linear-gradient(to top,#82a8fa 0,transparent max(46px,env(safe-area-inset-bottom))),linear-gradient(175deg,rgba(244,251,255,.35),transparent 65%),url(./aurora.webp);background-size:auto,auto,auto 100%;background-position:center,center,58% bottom}
 }

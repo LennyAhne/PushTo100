@@ -26,7 +26,7 @@ export function score(data,day){
     sums[1+Number(row.day>=90)+Number(row.day>=181)+Number(row.day>=273)]+=row.reps
     days.add(row.day)
   }
-  return {sums,days:days.size,streak:summarize(data,day).streak}
+  return {sums,days:days.size,streak:day<0?0:summarize(data,day).streak}
 }
 export class LeagueStore{
   constructor(ctx){
@@ -60,9 +60,12 @@ export class LeagueStore{
       let data
       try{data=readBackup(JSON.stringify({...b.data,year:2027,format:"PushTo100",version:1}))}catch{return fail("Ungültiger Trainingsstand.")}
       if(data.rows.some(r=>r.day>day))return fail("Training liegt in der Zukunft.")
-      me.snapshot=JSON.stringify(data)
-      query("UPDATE players SET snapshot=?,rev=rev+1 WHERE uid=?",me.snapshot,uid)
-      me.rev++
+      const snapshot=JSON.stringify(data)
+      if(snapshot!==me.snapshot){
+        me.snapshot=snapshot
+        query("UPDATE players SET snapshot=?,rev=rev+1 WHERE uid=?",snapshot,uid)
+        me.rev++
+      }
     }
     const players=query("SELECT * FROM players WHERE active=1").map(p=>({name:p.name,pid:p.pid,...score(JSON.parse(p.snapshot)||{rows:[],plan:[10]},day)}))
     return result({pid:me.pid,rev:me.rev,data:JSON.parse(me.snapshot),players,owner,

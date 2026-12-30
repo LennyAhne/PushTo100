@@ -47,7 +47,7 @@ test("Worker can boot under the GitHub project path with zero network access",as
   assert(app.active())
   const offline=launch(files,source,false)
   assert.equal((await offline.fetch("./?home=1","navigate")).toString(),text("index.html"))
-  const html=text('index.html'),css=text('app.css'),js=text('app.js')
+  const html=text('index.html'),css=text('app.css').replace(/\s+/g,''),js=text('app.js')
   const paths=new Set([...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g),...css.matchAll(/url\(["']?\.\/([^"')]+)/g),...js.matchAll(/"\.\/([^"]+\.(?:webp|svg|png))"/g)].map(m=>m[1]))
   assert(paths.has('app.js')&&paths.has('app.css')&&paths.has('fire.webp'))
   for(const name of paths)assert.deepEqual(await offline.fetch(name),readFileSync(new URL(name,root)),name)
@@ -89,4 +89,12 @@ test("Standalone safe areas use the wallpaper on the document canvas, not a clip
   assert(!css.includes('.backdrop{position:fixed'))
   assert(css.includes('scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))'))
   assert(text('index.html').includes('viewport-fit=cover'))
+})
+
+test("Installed WebKit app uses the native status bar and full available scroll viewport",()=>{
+  const html=text('index.html'),css=text('app.css').replace(/\s+/g,'')
+  assert(!html.includes('apple-mobile-web-app-status-bar-style'))
+  assert(html.includes('viewport-fit=cover'))
+  assert(css.includes('html,body,#root,.app,.scrollport{height:100%;min-height:0}'))
+  assert(css.includes('env(safe-area-inset-bottom)'))
 })

@@ -61,3 +61,62 @@ test("Privater Einladungsbeitritt ohne Mail und Admin dauerhaft an UID gebunden"
    assert(!JSON.stringify(friend).includes("@example.invalid"))
  }finally{globalThis.fetch=original}
 })
+
+test("Sätze zählen ab 2027 vollständig, auch über dem Tagesziel; Warm-up, Würfel und Freeze zählen nicht",async t=>{
+ t.mock.timers.enable({apis:["Date"],now:new Date("2026-12-30T12:00:00Z")})
+ const db=new DatabaseSync(":memory:")
+ const store=new LeagueStore({storage:{sql:{exec:(sql,...args)=>db.prepare(sql).all(...args)}}})
+ const call=async(uid,action,args={})=>store.fetch({json:async()=>({uid,owner:uid==="owner",body:{action,...args}})})
+ const own=(board)=>board.players.find(p=>p.name==="Chef")
+ const row=(day,reps,kind="set")=>({kind,day,reps,id:crypto.randomUUID(),created:Date.now()})
+ const state={plan:makePlan(),rows:[row(-2,25)],preferences:{motion:true,tilt:false,vibrate:true}}
+ await call("owner","join",{name:"Chef"})
+ const {invites:[{code}]}=await (await call("owner","invite")).json()
+ await call("friend","join",{code,name:"Anna"})
+ let board=await (await call("owner","sync",{rev:0,data:state})).json()
+ assert.deepEqual(own(board).sums,[0,0,0,0,0]);assert.equal(own(board).days,0);assert.equal(own(board).streak,0)
+ t.mock.timers.setTime(Date.parse("2027-01-01T10:00:00Z"))
+ const a=row(0,7),b=row(0,12)
+ const d={...state,rows:[...state.rows,row(0,0,"roll"),a,b]}
+ board=await(await call("owner","sync",{rev:board.rev,data:d})).json()
+ assert.deepEqual(own(board).sums,[19,19,0,0,0])
+ assert.equal(own(board).days,1);assert.equal(own(board).streak,1)
+ // A friend's board sees the same server-calculated count.
+ let friend=await(await call("friend","login")).json()
+ assert.equal(own(friend).sums[0],19)
+ assert.equal(friend.data,null)
+ // An identical retry is idempotent and does not increase the revision.
+ const rev=board.rev
+ board=await(await call("owner","sync",{rev,data:d})).json()
+ assert.equal(board.rev,rev);assert.equal(own(board).sums[0],19)
+ // Undo removes exactly the deleted set; freeze is never a repetition.
+ t.mock.timers.setTime(Date.parse("2027-01-02T10:00:00Z"))
+ const q={...d,rows:[...d.rows.filter(r=>r.id!==a.id),row(1,0,"ice"),row(1,5)]}
+ board=await(await call("owner","sync",{rev,data:q})).json()
+ assert.deepEqual(own(board).sums,[17,17,0,0,0]);assert.equal(own(board).days,2)
+ // April starts the next season without touching the year or prior season.
+ t.mock.timers.setTime(Date.parse("2027-04-01T10:00:00Z"))
+ const apr={...q,rows:[...q.rows,row(90,23)]}
+ board=await(await call("owner","sync",{rev:board.rev,data:apr})).json()
+ assert.deepEqual(own(board).sums,[40,17,23,0,0]);assert.equal(own(board).days,3)
+ friend=await(await call("friend","login")).json()
+ assert.deepEqual(own(friend).sums,[40,17,23,0,0])
+})
+
+test("Synchronisation merge preserves pending sets, remote additions and deletions without duplication",async()=>{
+ const {sameSnapshot,mergeLeagueSnapshot}=await import("../lib/league-sync.ts")
+ const {readBackup}=await import("../lib/backup.ts")
+ const row=reps=>({kind:"set",day:0,reps,id:crypto.randomUUID(),created:1})
+ const a=row(7),b=row(8),c=row(11),d=row(6)
+ const base={plan:makePlan(),rows:[a,b],preferences:{motion:true,tilt:false,vibrate:true}}
+ const local={...base,rows:[a,c,d]}
+ const remote={...base,rows:[b,c]}
+ const normalized=readBackup(JSON.stringify({...local,format:"PushTo100",version:1,year:2027}))
+ assert.notEqual(JSON.stringify(local),JSON.stringify(normalized))
+ assert(sameSnapshot(local,normalized))
+ const next=mergeLeagueSnapshot(base,local,remote)
+ assert.deepEqual(next.rows.map(r=>r.id),[c.id,d.id])
+ assert.equal(next.rows.reduce((n,r)=>n+r.reps,0),17)
+ assert(!sameSnapshot(next,remote))
+ assert(sameSnapshot(mergeLeagueSnapshot(null,local,normalized),normalized))
+})

@@ -8,7 +8,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#e0f2ff",
-  "theme_color": "#e0f2ff",
+  "theme_color": "#d8ebfb",
   "categories": [
     "fitness",
     "sports"

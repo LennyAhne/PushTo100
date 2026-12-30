@@ -227,7 +227,7 @@ export default function PushTo100(){
           </div>
         </div>}
         {tab===1&&<History now={n} s={s} onSelect={openLog}/>}
-        {tab===2&&<League {...league}/>}
+        {tab===2&&<League {...league} day={now}/>}
         {tab===3&&<Achievements now={n} s={s}/>}
       </main>
     </div>
