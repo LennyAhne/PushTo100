@@ -1,7 +1,7 @@
 @font-face{font-family:Geist;src:url('./geist.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--ink:#131f38;--muted:#586983;--blue:#116df5;--line:rgba(95,128,172,.17);--curve:cubic-bezier(.21,.85,.28,1);--spring:cubic-bezier(.24,1.3,.32,1);--gap:22px;--pad:30px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;color:var(--ink);background:#dcecff;-webkit-font-smoothing:antialiased;font-family:-apple-system,BlinkMacSystemFont,Geist,"Segoe UI",sans-serif;font-size:16px;letter-spacing:-.02em}
+html,body{margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;font-family:-apple-system,BlinkMacSystemFont,Geist,"Segoe UI",sans-serif;font-size:16px;letter-spacing:-.02em}
 button,input{font:inherit;letter-spacing:inherit;color:inherit}
 button{border:none;background:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:0;outline-offset:4px;transition:box-shadow .25s,transform .28s var(--spring),background-color .2s,filter .2s,color .2s}
 button:active:not(:disabled){transform:scale(.965)}
@@ -13,7 +13,11 @@ h1,h2,p{margin:0}
 h2,.headline{display:block;font-size:1.37rem;font-weight:670;letter-spacing:-.043em;line-height:1.2}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .app{position:relative;min-height:100svh;isolation:isolate}
-.backdrop{position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 42% 0%,#ffffff73,transparent 58%),url(./aurora.webp) center bottom/100% 100% no-repeat;background-color:#dbeeff}
+/* Paint the document canvas itself, not just a fixed child. On iOS installed
+   web apps the system gesture area can use the root canvas outside the
+   composited content viewport. Keep its fallback the same blue as the art. */
+html{background:linear-gradient(175deg,rgba(244,251,255,.35),transparent 65%),url(./aurora.webp) center bottom/100% 100% no-repeat;background-color:#82a8fa}
+body{background:transparent}
 .shell{width:min(1080px,91.5%);margin:auto;padding:clamp(23px,4.7vh,65px) 0 max(42px,5vh)}
 .top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:clamp(26px,4.6vh,52px);padding:0 3px}
 .brand{display:inline-flex;align-items:center;gap:11px;width:max-content;font-size:1.81rem;font-weight:790;letter-spacing:-.064em;line-height:1}
@@ -288,7 +292,7 @@ dialog[data-closing] .sheet,.sheet.departing{pointer-events:none}
 @media(max-width:760px){
   :root{--pad:21px;--gap:16px}
   .shell{width:min(94%,500px);padding-top:max(calc(env(safe-area-inset-top) + 10px),20px);padding-bottom:calc(110px + env(safe-area-inset-bottom))}
-  .backdrop{background-size:auto,auto 100%;background-position:center,58% bottom}
+  html{background-size:auto,auto 100%;background-position:center,58% bottom}
   .top{display:flex;justify-content:space-between;margin-bottom:19px;padding:0 4px}
   .brand{font-size:1.55rem;gap:8px}
   .brand img{width:36px}
@@ -398,7 +402,7 @@ dialog[data-closing] .sheet,.sheet.departing{pointer-events:none}
 :root{--ink:#0c1a34;--muted:#41546d;--blue:#0569ee;--specular:inset 1px 1.5px 1px #fffe,inset -1px -1px 1px #ffffff90,inset -1px -2px 6px #b4c8ed70,inset 0 0 12px #fff9,0 1px 2px #214c9017,0 10px 24px -8px #234d8d27,0 28px 55px -22px #164c9226}
 .glass,.goal.glass{isolation:isolate;--sx:24%;--sy:4%;border:1px solid #ffffffac;border-radius:38px;background:radial-gradient(ellipse at var(--sx) var(--sy),#ffffff36,transparent 58%),linear-gradient(127deg,#ffffff8a,#f8fbff6b 45%,#f8faff4a);box-shadow:var(--specular);backdrop-filter:blur(19px) saturate(133%) brightness(1.055);-webkit-backdrop-filter:blur(19px) saturate(133%) brightness(1.055)}
 .glass:not(.roll-card):after{content:"";pointer-events:none;position:absolute;inset:-1px;border-radius:inherit;padding:1.75px;background:linear-gradient(132deg,#fff 1%,#ffffff66 15%,#ffffff31 34%,#ffffffdb 48%,#ffffff42 58%,#fff5 86%,white);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
-.backdrop{background-image:linear-gradient(175deg,rgba(244,251,255,.35),transparent 65%),url(./aurora.webp)}
+
 nav.glass,.top .settings{border-radius:50px;background:linear-gradient(165deg,#ffffff7d,#ffffff36);box-shadow:var(--specular);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
 nav.glass{padding:6px}
 nav button{color:#344661;font-weight:555}
@@ -632,6 +636,11 @@ dialog::backdrop{background:#12274526;backdrop-filter:blur(13px) saturate(118%);
   .sheet{max-height:calc(100dvh - env(safe-area-inset-top) - 8px)}
   .game-modal .sheet{max-height:calc(100dvh - 2 * max(env(safe-area-inset-top),env(safe-area-inset-bottom)) - 10px)}
   .shell{padding-top:max(calc(env(safe-area-inset-top) + 10px),20px)}
+}
+/* A short blue blend into the native home-indicator area prevents a hard
+   colour seam even on Safari versions that only paint its solid fallback. */
+@media(max-width:760px) and (display-mode:standalone){
+  html{background-image:linear-gradient(to top,#82a8fa 0,transparent max(46px,env(safe-area-inset-bottom))),linear-gradient(175deg,rgba(244,251,255,.35),transparent 65%),url(./aurora.webp);background-size:auto,auto,auto 100%;background-position:center,center,58% bottom}
 }
 @media (orientation:landscape){
  .shell{padding-inline:max(env(safe-area-inset-left),env(safe-area-inset-right))}

@@ -172,7 +172,6 @@ export default function PushTo100(){
     card.style.setProperty("--sx",((e.clientX-box.left)*100/box.width).toFixed(1)+"%")
     card.style.setProperty("--sy",((e.clientY-box.top)*100/box.height).toFixed(1)+"%")
   }}>
-    <div className="backdrop" aria-hidden="true"/>
     <div className="scrollport" ref={scrollView} tabIndex={0} role="region" aria-label="Training">
     <div className="scroll-layer">
     <div className="shell">

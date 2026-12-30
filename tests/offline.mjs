@@ -80,3 +80,13 @@ test("All launch assets stay inside this directory, without a required backend, 
   assert(text('index.html').includes('viewport-fit=cover'))
   assert(text('index.html').includes('apple-mobile-web-app-capable'))
 })
+test("Standalone safe areas use the wallpaper on the document canvas, not a clipped fixed layer",()=>{
+  const css=text('app.css')
+  const rootRules=[...css.matchAll(/(?:^|[{}])html\{([^}]+)\}/g)].map(m=>m[1])
+  assert(rootRules.some(rule=>rule.includes('aurora.webp')&&rule.includes('background-color:#82a8fa')))
+  assert(rootRules.some(rule=>rule.includes('safe-area-inset-bottom')&&rule.includes('to top,#82a8fa')))
+  assert(css.includes('body{background:transparent}'))
+  assert(!css.includes('.backdrop{position:fixed'))
+  assert(css.includes('scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))'))
+  assert(text('index.html').includes('viewport-fit=cover'))
+})
