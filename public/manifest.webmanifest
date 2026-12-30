@@ -1,0 +1,37 @@
+{
+  "id": "./",
+  "lang": "de",
+  "name": "PushTo100",
+  "short_name": "PushTo100",
+  "description": "Dein täglicher Liegestütz-Tracker mit Wochenwurf, Streak und Jahresziel.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e0f2ff",
+  "theme_color": "#e0f2ff",
+  "categories": [
+    "fitness",
+    "sports"
+  ],
+  "icons": [
+    {
+      "src": "./push-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./push-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./push-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "orientation": "any"
+}
