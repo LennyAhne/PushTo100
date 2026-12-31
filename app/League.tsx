@@ -4,6 +4,7 @@ import {pushHost} from "./push-host"
 import {KEY,type Snapshot} from "../lib/device"
 import {today} from "../lib/challenge"
 import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
+import {invitationCode} from "../lib/invitation"
 
 type Player={name:string,pid:string,sums:number[],days:number,streak:number}
 type Board={players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
@@ -88,7 +89,8 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
     return run(async()=>{
       const email=String(form.get("email")).trim(),password=form.get("password")
       if(mode==="reset"){await auth("sendOobCode",{requestType:"PASSWORD_RESET",email});msg("Prüfe dein E-Mail-Postfach.");return}
-      const code=String(form.get("code")||"").trim(),name=String(form.get("name")||"").trim()
+      const raw=String(form.get("code")||"").trim(),code=invitationCode(raw),name=String(form.get("name")||"").trim()
+      if(mode==="join"&&raw&&!code)throw Error("Bitte den vollständigen Einladungslink oder Code eingeben.")
       let account
       if(mode==="join"){
         try{account=await auth("signUp",{email,password,returnSecureToken:true})}catch{}
@@ -105,8 +107,13 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
   return {board,note,busy,logged,sync,enter,logout:()=>{login(false);changeAccount("","")}}
 }
 export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType<typeof useLeague>&{day:number}){
-  const code=location.hash.split("=")[1]||""
-  const [join,toggle]=useState(!!code),[period,periodSet]=useState(1+[90,181,273].filter(n=>today()>=n).length)
+  const [code,setCode]=useState(()=>invitationCode(location.hash))
+  const [join,toggle]=useState(location.hash.startsWith("#liga=")),[period,periodSet]=useState(1+[90,181,273].filter(n=>today()>=n).length)
+  useEffect(()=>{
+    const invite=()=>{if(location.hash.startsWith("#liga=")){setCode(invitationCode(location.hash));toggle(true)}}
+    window.addEventListener("hashchange",invite)
+    return ()=>window.removeEventListener("hashchange",invite)
+  },[])
   const [metric,metricSet]=useState(0),[detail,select]=useState(""),[copied,copy]=useState("")
   const list=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>())
   const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:p.sums[period]
@@ -126,7 +133,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
       <div className="league-head"><h2>Freundesliga</h2>{logged?<button aria-label="Aktualisieren" disabled={busy} onClick={()=>sync()}><RefreshCw size={19}/></button>:<Users/>}</div>
       {!logged?<form onSubmit={e=>{e.preventDefault();enter(new FormData(e.currentTarget),(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="reset"?"reset":join?"join":"login")}}>
         <div className="segments" data-index={Number(join)}>{["Anmelden","Beitreten"].map((x,i)=><button type="button" aria-pressed={join===!!i} key={x} onClick={()=>toggle(!!i)}>{x}</button>)}</div>
-        {join&&<><input aria-label="Einladungscode" placeholder="Einladungscode" name="code" defaultValue={code}/><input aria-label="Benutzername" name="name" required pattern="[a-zA-Z0-9_.\-]{2,20}" title="2–20 Zeichen, ohne Leerzeichen" placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
+        {join&&<><input aria-label="Einladungslink oder Code" placeholder="Einladungslink oder Code" name="code" value={code} onChange={e=>setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/><input aria-label="Benutzername" name="name" required pattern="[a-zA-Z0-9_.\-]{2,20}" title="2–20 Zeichen, ohne Leerzeichen" placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
         <input aria-label="E-Mail" name="email" type="email" required autoCapitalize="none" autoComplete="email" placeholder="E-Mail"/>
         <input aria-label="Passwort" name="password" type="password" required minLength={8} autoComplete={join?"new-password":"current-password"} placeholder="Passwort · mind. 8 Zeichen"/>
         <button className="primary" disabled={busy}>{join?"Beitreten":"Anmelden"}</button>
@@ -147,9 +154,9 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
       <p role="status">{note||(busy?"Verbinde …":"")}</p>
       {logged&&<button onClick={logout} disabled={busy}>Abmelden</button>}
     </div>
-    {board?.owner&&<div className="glass league-card"><h2>Deine Einladungen</h2><p>Einmal verwendbar · 7 Tage gültig</p>
+    {board?.owner&&<div className="glass league-card"><h2>Deine Einladungen</h2><p>Ein Link pro Person · 7 Tage gültig</p>
       <button className="primary" disabled={busy} onClick={()=>sync("invite")}>Einladung erstellen</button>
-      {board.invites.map(({code})=><div className="league-head" key={code}><button onClick={async()=>{const url=location.origin+location.pathname+"#liga="+code;try{await navigator.clipboard.writeText(url);copy(code)}catch{prompt("Link kopieren",url)}}}><Copy size={17}/>{copied===code?"Kopiert":code.slice(0,8)}</button><button onClick={()=>sync("revoke",{code})}>Widerrufen</button></div>)}
+      {board.invites.map(({code},i)=><div className="league-head" key={code}><button onClick={async()=>{const url=location.origin+location.pathname+"#liga="+code;try{await navigator.clipboard.writeText(url);copy(code)}catch{prompt("Link kopieren",url)}}}><Copy size={17}/>{copied===code?"Kopiert":"Link "+(i+1)+" kopieren"}</button><button onClick={()=>sync("revoke",{code})}>Widerrufen</button></div>)}
       {board.blocked.map(p=><button key={p.pid} onClick={()=>sync("toggle",{pid:p.pid})}>{p.name} freigeben</button>)}</div>}
   </section>
 }

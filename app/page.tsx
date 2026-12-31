@@ -47,6 +47,11 @@ export default function PushTo100(){
   const reduced=!motion
   const now=raw??FIRST,n=clampDay(now),warmup=now<0,over=now>LAST,idx=week(n)
   const [tab,setTab]=useState(location.hash.startsWith("#liga")?2:0)
+  useEffect(()=>{
+    const invite=()=>{if(location.hash.startsWith("#liga="))setTab(2)}
+    window.addEventListener("hashchange",invite)
+    return ()=>window.removeEventListener("hashchange",invite)
+  },[])
   const league=useLeague(data,ready,restore,tab===2)
   const [selected,selectDay]=useState(n),[input,setInput]=useState("10")
   const [toast,setToast]=useState<Toast|null>(null)

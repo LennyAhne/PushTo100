@@ -1,5 +1,6 @@
 import {today,summarize} from "../lib/challenge.ts"
 import {readBackup} from "../lib/backup.ts"
+import {invitationCode} from "../lib/invitation.ts"
 
 const result=(data,status=200)=>Response.json(data,{status})
 const fail=(error,status=400)=>result({error},status)
@@ -42,10 +43,12 @@ export class LeagueStore{
     if(b.action==="join"&&!me){
       const name=String(b.name||"").trim()
       if(!/^[a-zA-Z0-9_.-]{2,20}$/.test(name))return fail("Name mit 2–20 Zeichen wählen (A–Z, 0–9, Punkt, Strich).")
-      if(!owner&&!query("SELECT 1 FROM invites WHERE code=? AND expires>?",String(b.code),Date.now()).length)return fail("Einladung ungültig oder abgelaufen.")
+      const code=invitationCode(b.code)
+      if(!owner&&!code)return fail("Bitte den vollständigen Einladungslink oder Code eingeben.")
+      if(!owner&&!query("SELECT 1 FROM invites WHERE code=? AND expires>?",code,Date.now()).length)return fail("Einladung bereits verwendet, widerrufen oder abgelaufen. Bitte einen neuen Link anfordern.")
       if(query("SELECT 1 FROM players WHERE name=?",name).length)return fail("Name schon vergeben.")
       query("INSERT INTO players(uid,name,pid) VALUES(?,?,?)",uid,name,crypto.randomUUID())
-      if(!owner)query("DELETE FROM invites WHERE code=?",b.code)
+      if(!owner)query("DELETE FROM invites WHERE code=?",code)
       ;[me]=query("SELECT * FROM players WHERE uid=?",uid)
     }
     if(!me)return fail("Zum Beitreten Einladung und Benutzernamen eingeben.",403)
