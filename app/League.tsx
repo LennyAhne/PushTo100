@@ -5,6 +5,7 @@ import {KEY,type Snapshot} from "../lib/device"
 import {today} from "../lib/challenge"
 import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
 import {invitationCode} from "../lib/invitation"
+import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
 
 type Player={name:string,pid:string,sums:number[],days:number,streak:number}
 type Board={players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
@@ -17,7 +18,10 @@ let firebaseKey=""
 async function post(url:string,body:object,token=""){
   const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(18000)})
   const out=await res.json()
-  if(!res.ok)throw Error(typeof out.error==="string"?out.error:"Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.")
+  if(!res.ok){
+    if(typeof out.error==="string")throw Error(out.error)
+    throw new LeagueAuthError(out.error?.message)
+  }
   return out
 }
 async function auth(method:string,body:object){
@@ -87,15 +91,15 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
   },[data,ready,logged,open])
   function enter(form:FormData,mode:string){
     return run(async()=>{
-      const email=String(form.get("email")).trim(),password=form.get("password")
-      if(mode==="reset"){await auth("sendOobCode",{requestType:"PASSWORD_RESET",email});msg("Prüfe dein E-Mail-Postfach.");return}
+      const email=String(form.get("email")||"").trim(),password=String(form.get("password")||"")
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("Bitte gib eine gültige E-Mail-Adresse ein.")
+      if(mode==="reset"){
+        try{await auth("sendOobCode",{requestType:"PASSWORD_RESET",email})}catch(e){if(!(e instanceof LeagueAuthError)||e.code!=="EMAIL_NOT_FOUND")throw e}
+        msg("Falls ein Konto zu dieser Adresse besteht, erhältst du eine E-Mail zum Zurücksetzen. Prüfe auch den Spam-Ordner.");return
+      }
       const raw=String(form.get("code")||"").trim(),code=invitationCode(raw),name=String(form.get("name")||"").trim()
       if(mode==="join"&&raw&&!code)throw Error("Bitte den vollständigen Einladungslink oder Code eingeben.")
-      let account
-      if(mode==="join"){
-        try{account=await auth("signUp",{email,password,returnSecureToken:true})}catch{}
-      }
-      account ||= await auth("signInWithPassword",{email,password,returnSecureToken:true})
+      const account=await registerOrSignIn(auth,email,password,mode==="join")
       const {idToken,localId,refreshToken}=account
       await post(endpoint,{action:mode,name,code},idToken)
       if(mode==="join"&&!user()&&data.rows.length&&!storage().getItem(localKey+":"+localId)&&confirm("Dein bisheriges Training in dieses Konto kopieren? Die lokale Kopie bleibt erhalten.")){
@@ -137,7 +141,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
         <input aria-label="E-Mail" name="email" type="email" required autoCapitalize="none" autoComplete="email" placeholder="E-Mail"/>
         <input aria-label="Passwort" name="password" type="password" required minLength={8} autoComplete={join?"new-password":"current-password"} placeholder="Passwort · mind. 8 Zeichen"/>
         <button className="primary" disabled={busy}>{join?"Beitreten":"Anmelden"}</button>
-        {!join&&<button value="reset" formNoValidate disabled={busy}>Passwort vergessen?</button>}
+        <button value="reset" formNoValidate disabled={busy}>Passwort vergessen?</button>
         <p>Privater Einladungslink statt Bestätigungsmail. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
       </form>:board&&<>
         <div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>

@@ -151,3 +151,19 @@ test("Einladungslinks, vollständige Codes, Ablauf und einmaliger Verbrauch",asy
  t.mock.timers.setTime(Date.parse("2027-01-07T12:00:00Z"))
  assert.equal((await call("b","join",{name:"Ben",code:second})).status,400)
 })
+
+test("Registrierung unterscheidet vorhandene Konten, Passwortfehler und sonstige Fehler",async()=>{
+ const {LeagueAuthError,registerOrSignIn}=await import("../lib/league-auth.ts")
+ const calls=[]
+ const account={idToken:"test",localId:"mock",refreshToken:"test"}
+ const auth=async method=>{calls.push(method);if(method==="signUp")throw new LeagueAuthError("EMAIL_EXISTS");return account}
+ assert.equal(await registerOrSignIn(auth,"test@example.invalid","test-only",true),account)
+ assert.deepEqual(calls,["signUp","signInWithPassword"])
+ for(const code of ["WEAK_PASSWORD : password policy","INVALID_EMAIL","TOO_MANY_ATTEMPTS_TRY_LATER","OPERATION_NOT_ALLOWED"]){
+   calls.length=0
+   await assert.rejects(registerOrSignIn(async method=>{calls.push(method);throw new LeagueAuthError(code)},"test@example.invalid","test-only",true),e=>e instanceof LeagueAuthError&&e.code===code.split(/[:\s]/)[0])
+   assert.deepEqual(calls,["signUp"])
+ }
+ assert.match(new LeagueAuthError("INVALID_LOGIN_CREDENTIALS").message,/zurück/)
+ assert.match(new LeagueAuthError("WEAK_PASSWORD : password policy").message,/schwach/)
+})
