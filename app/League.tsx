@@ -129,7 +129,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
   },[])
   const [metric,metricSet]=useState(0),[copied,copy]=useState("")
   const list=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>())
-  const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:(p.credits??p.sums)[period]
+  const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:Math.floor((p.credits??p.sums)[period])
   const [watchOnly,filter]=useState(()=>{try{return storage().getItem(KEY+":filter")==="watch"}catch{return false}})
   const [editing,edit]=useState(false),[search,find]=useState("")
   const [local,setLocal]=useState<string[]>(()=>{try{return JSON.parse(storage().getItem(KEY+":watch")||"[]")}catch{return []}})
@@ -188,10 +188,10 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
         {metric===1?<p><b>{day<0?"Start am 1. Januar":(day>364?"Abschluss":"Heute")+" · Tag "+(clampDay(day)+1)+" von 365"}</b><br/>Trainingstage im ganzen Jahr</p>:metric===2?<p>Aktuelle Serie in Tagen · unabhängig von der Season</p>:
           <details className="rank-guide"><summary>So zählen deine Liegestütze</summary>
             <p>Diese Woche zählen täglich die ersten {dailyLimit(day)} voll. Jede weitere Wiederholung bringt 0,25 Punkte, bis maximal {(dailyLimit(day)*1.5).toLocaleString("de-DE")} Punkte pro Tag.</p>
-            <p>Die Grenze steigt für alle von 10 auf 100. Dein persönliches Würfelziel gilt für den Streak. Im Profil siehst du alle Wiederholungen.</p>
+            <p>Die Grenze steigt für alle von 10 auf 100. Dein persönliches Würfelziel gilt für den Streak. Bruchteile werden gesammelt. Für den Platz zählen ganze Punkte. Im Profil siehst du alle Wiederholungen.</p>
           </details>}
         <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>openProfile(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><Avatar p={players[i]}/><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
-        {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+.25).toLocaleString("de-DE")+" Punkte bis zum Überholen":""}</p>}
+        {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+1).toLocaleString("de-DE")+" Punkte bis zum Überholen":""}</p>}
         <div ref={list}>{players.map((p,i)=><div key={p.pid} data-player={p.pid}>
           <button className={"player "+(i===me?"mine":"")} onClick={()=>openProfile(p.pid)}><b>{ranks[i]}</b><Avatar p={p}/><span>{p.name}</span><b>{points(p).toLocaleString("de-DE")}</b></button>
         </div>)}</div>
