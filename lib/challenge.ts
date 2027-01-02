@@ -69,3 +69,23 @@ export function summarize(data:Data,now:number) {
   const warmup=Math.max(...range(4,FIRST).map(n=>totals[n]||0))
   return {warmup,bestSet,progress,totals,done,ice,frozen,rolls,streak,best,total,hits,peak,available,canFreeze}
 }
+
+// A common weekly reference keeps each player's random dice plan out of scoring.
+export const dailyLimit=(day:number)=>10+Math.round(90*week(day)/51)
+export function credited(reps:number,day:number){
+  const limit=dailyLimit(day)
+  return Math.min(reps,limit)+Math.min(Math.max(0,reps-limit),2*limit)/4
+}
+export function leagueTotals(totals:Record<number,number>,now:number){
+  const credits=[0,0,0,0,0]
+  let days=0
+  for(const [key,reps] of Object.entries(totals)){
+    const day=Number(key)
+    if(day<0||day>now||day>LAST||!reps)continue
+    days++
+    const points=credited(reps,day)
+    credits[0]+=points
+    credits[1+Number(day>=90)+Number(day>=181)+Number(day>=273)]+=points
+  }
+  return {credits,days,xp:Math.floor(credits[0]+days*20)}
+}

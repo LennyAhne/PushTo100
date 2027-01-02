@@ -2,12 +2,13 @@ import {useEffect,useRef,useState,useLayoutEffect} from "react"
 import {Medal,Users,ChevronLeft,ChevronRight,Copy,Crown,RefreshCw} from "lucide-react"
 import {pushHost} from "./push-host"
 import {KEY,type Snapshot} from "../lib/device"
-import {today} from "../lib/challenge"
+import {Avatar} from "./Rank"
+import {today,dailyLimit,clampDay} from "../lib/challenge"
 import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
 import {invitationCode} from "../lib/invitation"
 import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
 
-type Player={stats?:import("./History").ProfileStats,photo?:string|null,name:string,pid:string,sums:number[],days:number,streak:number}
+type Player={credits?:number[],xp?:number,stats?:import("./History").ProfileStats,photo?:string|null,name:string,pid:string,sums:number[],days:number,streak:number}
 type Access={mode:"code"|"closed"|"open",links:boolean,approval:boolean,version:number,requests:{ticket:string,name:string}[]}
 type Board={access?:Access,watchlist?:string[],nextRename?:number,players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
 const endpoint=pushHost+"/league"
@@ -128,7 +129,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
   },[])
   const [metric,metricSet]=useState(0),[copied,copy]=useState("")
   const list=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>())
-  const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:p.sums[period]
+  const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:(p.credits??p.sums)[period]
   const [watchOnly,filter]=useState(()=>{try{return storage().getItem(KEY+":filter")==="watch"}catch{return false}})
   const [editing,edit]=useState(false),[search,find]=useState("")
   const [local,setLocal]=useState<string[]>(()=>{try{return JSON.parse(storage().getItem(KEY+":watch")||"[]")}catch{return []}})
@@ -181,14 +182,18 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
             <p>Nur du siehst deine Auswahl{board.watchlist?"":" auf diesem Gerät"}. In der gesamten Liga bleibst du sichtbar.</p>
           </div>:!count&&<p>Wähle Freunde aus, um eure Platzierungen zu vergleichen.</p>}
         </>}
-        <div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>
+        {metric===0&&<div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>}
         {day<0&&<p>Warm-up bis 31.12. · Das Ranking startet am 1. Januar.</p>}
-        <div className="segments three" data-index={metric}>{["Liegestütze","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>
-        {metric!==0&&<p>{metric===1?"Trainingstage im ganzen Jahr":"Aktuelle Serie in Tagen"} · unabhängig von der Season</p>}
-        <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>openProfile(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
-        {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+1)+" bis zum Überholen":""}</p>}
+        <div className="segments three" data-index={metric}>{["Ligapunkte","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>
+        {metric===1?<p><b>{day<0?"Start am 1. Januar":(day>364?"Abschluss":"Heute")+" · Tag "+(clampDay(day)+1)+" von 365"}</b><br/>Trainingstage im ganzen Jahr</p>:metric===2?<p>Aktuelle Serie in Tagen · unabhängig von der Season</p>:
+          <details className="rank-guide"><summary>So zählen deine Liegestütze</summary>
+            <p>Diese Woche zählen täglich die ersten {dailyLimit(day)} voll. Jede weitere Wiederholung bringt 0,25 Punkte, bis maximal {(dailyLimit(day)*1.5).toLocaleString("de-DE")} Punkte pro Tag.</p>
+            <p>Die Grenze steigt für alle von 10 auf 100. Dein persönliches Würfelziel gilt für den Streak. Im Profil siehst du alle Wiederholungen.</p>
+          </details>}
+        <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>openProfile(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><Avatar p={players[i]}/><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
+        {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+.25).toLocaleString("de-DE")+" Punkte bis zum Überholen":""}</p>}
         <div ref={list}>{players.map((p,i)=><div key={p.pid} data-player={p.pid}>
-          <button className={"player "+(i===me?"mine":"")} onClick={()=>openProfile(p.pid)}><b>{ranks[i]}</b><span>{p.name}</span><b>{points(p).toLocaleString("de-DE")}</b></button>
+          <button className={"player "+(i===me?"mine":"")} onClick={()=>openProfile(p.pid)}><b>{ranks[i]}</b><Avatar p={p}/><span>{p.name}</span><b>{points(p).toLocaleString("de-DE")}</b></button>
         </div>)}</div>
       </>}
       <p role="status">{note||(busy?"Verbinde …":"")}</p>

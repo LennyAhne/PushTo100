@@ -53,3 +53,11 @@ Im Worker FIREBASE_KEY (Web-API-Key des Firebase-Projekts), OWNER_EMAIL (private
 Unter Ranking → Ligaverwaltung kann die Ligaleitung einen gemeinsamen Code setzen, den allgemeinen Beitritt schließen oder öffnen. Einweg-Links sind unabhängig davon ein- und ausschaltbar. Anfangs gelten nur die bisherigen Einweg-Links. Den gemeinsamen Code vor dem Speichern kopieren und separat zur normalen App-Adresse weitergeben. Der Server speichert einen gesalzenen Prüfwert. Das Verlassen des Code-Modus entfernt diesen Prüfwert. Ein Wechsel berührt bestehende Mitglieder nicht.
 
 Mit manueller Freigabe müssen neue Beitritte einschließlich Einweg-Links bestätigt werden. Offene Anfragen gelten sieben Tage. Nach Annahme genügt die normale Anmeldung. Ein Firebase-Konto kann bereits vor erfolgreichem Ligabeitritt bestehen. Nach falschem Code unter Beitreten dieselben Zugangsdaten erneut verwenden. Die Begrenzung der Beitrittsversuche im Worker gilt für die Liga und begrenzt keine direkten Registrierungen bei Firebase.
+
+### Wertung 2027
+
+Die Mitte des Tagesrings zeigt die Summe aller Sätze. Der Ring und der Streak orientieren sich ab dem 2. Januar am besten einzelnen Satz. Die bisherigen Werte für den 1. Januar und das Warm-up bleiben erhalten.
+
+Die Liga verwendet für alle dieselbe Grenze G = 10 + gerundet(90 × Wochenindex / 51). Der Index beginnt bei 0. Bis G zählt jede Wiederholung einen Punkt, danach jede weitere 0,25 Punkte bis 1,5 × G. Zuerst werden alle Sätze pro Tag addiert. Die Tagespunkte werden anschließend für die Saison und das Jahr summiert. Profile und Exporte zeigen die vollen Wiederholungen.
+
+Für den persönlichen Rang zählen die abgerundeten Jahrespunkte plus 20 XP je Kalendertag mit mindestens einem Satz. Der Rang wird bei Korrekturen neu berechnet. Die neun Schwellenwerte stehen in app/Rank.tsx. Das Warm-up zählt weder für die Rangliste noch für XP. Der Kalender verwendet die Zeitzone Europe/Berlin.

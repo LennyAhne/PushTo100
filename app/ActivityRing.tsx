@@ -30,10 +30,10 @@ function useCounter(n:number,reduce:boolean){
   },[n,reduce])
   return value
 }
-export function ActivityRing({count,target,frozen,onClick,reduced}:{count:number,target:number,frozen:boolean,onClick:()=>void,reduced:boolean}){
+export function ActivityRing({count,best,target,frozen,onClick,reduced}:{count:number,best:number,target:number,frozen:boolean,onClick:()=>void,reduced:boolean}){
   const num=useCounter(count,reduced)
-  const current=Math.min(count/target,1),finished=count>=target
-  return <button className={'ring'+(finished?' finished':'')+(frozen?' frozen':'')} onClick={onClick} aria-label={count+" von "+target+" Liegestützen. Sätze anzeigen"}>
+  const current=Math.min(best/target,1),finished=best>=target
+  return <button className={'ring'+(finished?' finished':'')+(frozen?' frozen':'')} onClick={onClick} aria-label={count+" von "+target+" Liegestützen insgesamt. Bester Satz: "+best+". Sätze anzeigen"}>
     <svg viewBox="0 0 320 320" className="track" aria-hidden="true">
       <defs>
         <linearGradient id="glass" x1="0" x2="0.88" y1="0.12" y2="0.85">
@@ -66,7 +66,7 @@ export function ActivityRing({count,target,frozen,onClick,reduced}:{count:number
     <span className="readout">
       <span className="symbol" key={count}>{finished?<Check strokeWidth={3.5}/>:frozen?<Snowflake/>:<PushUp/>}</span>
       <span className={'amount'+(count>99||target===100?" compact":"")+(count>999?" tiny":"")}><strong>{num.toLocaleString("de-DE")}</strong><span className="slash">/</span><span>{target}</span></span>
-      <span className="unit">{finished?"Ziel erreicht!":frozen?"Eingefroren":"Bester Satz"}</span>
+      <span className="unit">{finished?"Ziel erreicht!":frozen?"Eingefroren":"Bester Satz · "+best}</span>
     </span>
   </button>
 }

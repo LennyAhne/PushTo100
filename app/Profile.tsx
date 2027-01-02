@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from "react"
+import {RankLabel,RankGuide,tiers,tier} from "./Rank"
+import {leagueTotals,today} from "../lib/challenge"
 import {Camera,UserRound} from "lucide-react"
 import {Achievements,type ProfileStats} from "./History"
 import {KEY} from "../lib/device"
@@ -20,6 +22,7 @@ async function thumbnail(file:File){
   }finally{URL.revokeObjectURL(url)}
 }
 export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stats:ReturnType<typeof summarize>}){
+  const {xp}=leagueTotals(stats.totals,today())
   const {board,logged,busy,note,sync}=league
   const me=board?.players.find(p=>p.pid===board.pid)
   const name=me?.name
@@ -52,7 +55,7 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
   return <section className="league content-in">
     <article className="glass league-card personal">
       <div className="identity">
-        <button className="portrait" disabled={loading} aria-label="Profilbild auswählen" onClick={()=>picker.current?.click()}>
+        <button className="portrait" style={{borderColor:tiers[tier(xp)].color}} disabled={loading} aria-label="Profilbild auswählen" onClick={()=>picker.current?.click()}>
           {photo?<img ref={image} src={photo} alt=""/>:name?name[0].toUpperCase():<UserRound size={32}/>}<Camera size={24}/>
         </button>
         <input hidden ref={picker} type="file" accept="image/*" onChange={e=>{
@@ -60,7 +63,7 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
           if(file)void changePhoto(file)
           e.target.value=""
         }}/>
-        <div><h2>{name||"Mein Profil"}</h2>
+        <div><h2>{name||"Mein Profil"}</h2><RankLabel xp={xp}/>
           {name&&!locked&&!editing&&<button onClick={()=>edit(true)}>Namen ändern</button>}
           {!logged&&<small>Für einen Liganamen im Ranking anmelden.</small>}
           {locked&&<small>Änderung möglich ab {new Date(until).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} Uhr</small>}
@@ -88,6 +91,7 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
         <button type="button" onClick={()=>edit(false)}>Abbrechen</button>
       </form>}
       {logged&&<p role="status">{note||(!board?"Profil wird geladen …":"")}</p>}
+      <RankGuide xp={xp}/>
       <Numbers stats={stats}/>
     </article>
   </section>
@@ -108,10 +112,11 @@ export function MemberProfile({league,pid,day,dismiss}:{league:ReturnType<typeof
   if(!board||!p)return <p>Dieses Profil ist nicht mehr verfügbar.</p>
   return <section className="member-card">
     <div className="identity">
-      <div className="member-avatar">{p.photo?<img alt="" src={p.photo}/>:p.name[0].toUpperCase()}</div>
-      <div><h2>{p.name}</h2><small>{p.days===1?"1 Trainingstag":p.days+" Trainingstage"} · 2027</small></div>
+      <div className="member-avatar" style={{borderColor:tiers[tier(p.xp??0)].color}}>{p.photo?<img alt="" src={p.photo}/>:p.name[0].toUpperCase()}</div>
+      <div><h2>{p.name}</h2><RankLabel xp={p.xp??0}/><small>{p.days===1?"1 Trainingstag":p.days+" Trainingstage"} · 2027</small></div>
     </div>
     {p.stats?<Numbers stats={p.stats}/>:<p>{p.sums[0]} Liegestütze · {p.streak} Tage Streak</p>}
+    <div className="quarter-label">Liegestütze pro Season · alle Wiederholungen</div>
     <div className="quarters" aria-label="Liegestütze pro Season">{p.sums.slice(1).map((v,i)=>
       <span key={i}>S{i+1} <b>{v.toLocaleString("de-DE")}</b></span>)}</div>
     {p.stats&&<Achievements s={p.stats} now={day} compact/>}

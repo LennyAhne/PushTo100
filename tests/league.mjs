@@ -213,7 +213,7 @@ test("Mitglieder sehen Profilwerte und nur freigegebene Bilder",async()=>{
   await call("a","join",{name:"Anna",code})
   const view=async()=> (await (await call("a","login")).json()).players.find(p=>p.pid===owner.pid)
   const p=await view()
-  assert.deepEqual(Object.keys(p).sort(),["days","name","photo","pid","stats","streak","sums"])
+  assert.deepEqual(Object.keys(p).sort(),["credits","days","name","photo","pid","stats","streak","sums","xp"])
   assert.deepEqual(Object.keys(p.stats).sort(),["best","bestSet","hits","peak","streak","total","warmup"])
   assert.equal(p.photo,null)
   assert.equal((await call("owner","portrait",{photo:"https://example.com/image.jpg"})).status,400)
@@ -265,4 +265,24 @@ test("Liga-Code, Rotation, Sperre und manuelle Freigabe ohne Datenverlust",async
  assert.equal((await join("Test",secret)).status,429)
  assert.equal((await (await call("owner","login")).json()).pid,owner.pid)
  db.close()
+})
+
+test("150 % pro Tag, volle Rohwerte und XP für regelmäßiges Training",async()=>{
+ const {dailyLimit,credited,leagueTotals}=await import("../lib/challenge.ts")
+ assert.equal(dailyLimit(1),10)
+ assert.equal(dailyLimit(364),100)
+ for(let day=0;day<=364;day++){
+   const limit=dailyLimit(day)
+   assert.equal(credited(limit,day),limit)
+   assert.equal(credited(limit+1,day),limit+.25)
+   assert.equal(credited(3*limit,day),1.5*limit)
+   assert.equal(credited(9999,day),1.5*limit)
+ }
+ assert.deepEqual(leagueTotals({"-1":42,0:300,1:11,2:25},1),{days:2,xp:65,credits:[25.25,25.25,0,0,0]})
+ const board=score({plan:makePlan(),rows:[{kind:"set",day:1,reps:14},{kind:"set",day:1,reps:286}]},1)
+ assert.equal(board.credits[0],15)
+ assert.equal(board.sums[0],300)
+ assert.equal(board.stats.total,300)
+ assert.equal(board.xp,35)
+ assert.ok(leagueTotals({0:10,1:10},1).credits[0]>board.credits[0])
 })

@@ -112,14 +112,13 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   const app=port.parentElement!
   const cards=()=>main.querySelectorAll<HTMLElement>(".glass:not(.roll-card)")
   const outer=nav.querySelector<HTMLCanvasElement>(".dock-rim")!
-  const lens=nav.querySelector<HTMLCanvasElement>(".dock-lens canvas")!
   const ratio=Math.min(1.6,window.devicePixelRatio||1.25)
   const icons=new Map<string,HTMLImageElement>()
   const strip=surface(),ctx=ctx2d(strip),wallpaper=new Image()
-  let rim:ReturnType<typeof bevel>,inner:ReturnType<typeof bevel>
-  let scene:ImageData,labels:ImageData,dirty=true,resize=true,disposed=false
+  let rim:ReturnType<typeof bevel>
+  let scene:ImageData,dirty=true,resize=true,disposed=false
   let frame=0,until=0,lightX=0,lightY=0,px=0,py=0,down=false
-  let lastTop=Infinity,lastLeft=Infinity,previousTab="",canRead=true
+  let lastTop=Infinity,lastLeft=Infinity,canRead=true
   function request(duration=0){
     if(disposed||document.hidden)return
     if(duration)until=Math.max(until,performance.now()+duration)
@@ -154,42 +153,34 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
     }
     paintTree(ctx,main,origin,icons,invalidate)
     scene=ctx.getImageData(0,0,strip.width,strip.height)
-    for(const text of nav.querySelectorAll<HTMLElement>(".dock-label"))paintTree(ctx,text,origin,icons,invalidate)
-    labels=ctx.getImageData(0,0,strip.width,strip.height)
   }
   function render(now:number){
     frame=0
     if(disposed||document.hidden||!nav.isConnected)return
     if(dirty)alignEdges()
     const rect=outer.getBoundingClientRect()
-    if(!rect.width||!rect.height||!lens.clientWidth||!lens.clientHeight)return
+    if(!rect.width||!rect.height)return
     if(resize){
-      rim=bevel(outer,rect,ratio,9.5)
-      inner=bevel(lens,{left:0,top:0,width:lens.clientWidth,height:lens.clientHeight},ratio,8.2)
+      rim=bevel(outer,rect,ratio,5)
       strip.width=Math.ceil((rect.width+2*pad)*ratio)
       strip.height=Math.ceil((rect.height+2*pad)*ratio)
       resize=false
     }
-    const selected=nav.dataset.hovering??nav.style.getPropertyValue("--tab")
-    if(canRead&&(dirty||lastTop!==rect.top||lastLeft!==rect.left||previousTab!==selected)){
+    if(canRead&&(dirty||lastTop!==rect.top||lastLeft!==rect.left)){
       // Browsers with canvas privacy restrictions still get the moving glass
       // highlight and the unmodified controls.
       try{drawSource(rect)}catch(error){
         if(!(error instanceof DOMException))throw error
         canRead=false
         outer.hidden=true
-        lens.hidden=true
       }
-      dirty=false;lastTop=rect.top;lastLeft=rect.left;previousTab=selected
+      dirty=false;lastTop=rect.top;lastLeft=rect.left
     }
     const held=nav.hasAttribute("data-held")
     const tx=clamp((down?px*.71:0),-1.3,1.3),ty=clamp((down?py*.8:0),-1.2,1.2)
     lightX+=(tx-lightX)*.27;lightY+=(ty-lightY)*.27
-    const box=lens.getBoundingClientRect()
-    const x=box.left-rect.left,y=box.top-rect.top
     if(canRead){
-      rim(scene,pad,pad,1,1,lightX,lightY,held?.84:.68)
-      inner(labels,pad+x,pad+y,box.width/lens.clientWidth,box.height/lens.clientHeight,lightX,lightY,held?.95:.76)
+      rim(scene,pad,pad,1,1,lightX,lightY,held?.46:.38)
     }
     nav.style.setProperty("--light-x",(50+lightX*37)+"%")
     nav.style.setProperty("--light-y",(36+lightY*42)+"%")
@@ -206,8 +197,6 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   resized.observe(nav);resized.observe(main)
   const changed=new MutationObserver(invalidate)
   changed.observe(main,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:["class","src"]})
-  const selection=new MutationObserver(()=>{invalidate();request(reduced?0:610)})
-  selection.observe(nav,{attributes:true,subtree:true,attributeFilter:["aria-current","data-hovering"]})
   wallpaper.onload=invalidate
   wallpaper.src="./aurora.webp"
   document.fonts.ready.then(invalidate)
@@ -226,6 +215,6 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   return {point,destroy(){
     disposed=true;cancelAnimationFrame(frame);cleanup.abort()
     for(const name of ["--edge-angle","--glint-x","--glint-y"])app.style.removeProperty(name)
-    resized.disconnect();changed.disconnect();rebound.disconnect();selection.disconnect();icons.clear()
+    resized.disconnect();changed.disconnect();rebound.disconnect();icons.clear()
   }}
 }

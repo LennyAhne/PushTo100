@@ -1,4 +1,4 @@
-import {today,summarize} from "../lib/challenge.ts"
+import {today,summarize,leagueTotals} from "../lib/challenge.ts"
 import {readBackup} from "../lib/backup.ts"
 import {invitationCode} from "../lib/invitation.ts"
 
@@ -21,14 +21,13 @@ export async function leagueRequest(req,env){
   return obj.fetch("https://internal/",{method:"POST",body:JSON.stringify({uid:user.localId,owner:user.localId===env.OWNER_UID.trim()&&user.email.toLowerCase()===env.OWNER_EMAIL.trim().toLowerCase(),body})})
 }
 export function score(data,day){
-  const sums=[0,0,0,0,0],days=new Set()
+  const sums=[0,0,0,0,0]
   for(const row of data.rows)if(row.kind==="set"&&row.day>=0&&row.day<=day){
     sums[0]+=row.reps
     sums[1+Number(row.day>=90)+Number(row.day>=181)+Number(row.day>=273)]+=row.reps
-    days.add(row.day)
   }
-  const {total,hits,streak,best,peak,bestSet,warmup}=summarize(data,day)
-  return {sums,days:days.size,streak:day<0?0:streak,stats:{total,hits,streak,best,peak,bestSet,warmup}}
+  const {totals,total,hits,streak,best,peak,bestSet,warmup}=summarize(data,day)
+  return {sums,...leagueTotals(totals,day),streak:day<0?0:streak,stats:{total,hits,streak,best,peak,bestSet,warmup}}
 }
 async function derive(code,salt){
   const bytes=new TextEncoder()

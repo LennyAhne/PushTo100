@@ -160,7 +160,7 @@ export default function GlassDock({active,select,reduced}:Props){
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel}
     onPointerLeave={()=>{if(!press.current)glass.current?.point(0,0,false)}} onKeyDown={keys} onContextMenu={e=>e.preventDefault()}>
     <canvas className="dock-rim" aria-hidden="true"/>
-    <span ref={slider} className="dock-slider" aria-hidden="true"><span className="dock-lens"><canvas/></span></span>
+    <span ref={slider} className="dock-slider" aria-hidden="true"><span className="dock-lens"/></span>
     {tabs.map(({name,Icon},i)=><button type="button" key={name} aria-current={active===i?"page":undefined}
       onClick={e=>{if(!e.detail||performance.now()>=suppressUntil.current)select(i,e.currentTarget)}}>
       <span className="dock-label"><Icon size={19} strokeWidth={2.25}/>{name}</span>

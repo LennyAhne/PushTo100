@@ -1,3 +1,7 @@
+import {Unlock,type Award} from "./Unlock"
+import {tier} from "./Rank"
+import {leagueTotals} from "../lib/challenge"
+import {InstallGuide,InstallHint} from "./Install"
 import {Profile,MemberProfile} from "./Profile"
 import {League,useLeague} from "./League"
 "use client";
@@ -53,6 +57,8 @@ export default function PushTo100(){
     window.addEventListener("hashchange",invite)
     return ()=>window.removeEventListener("hashchange",invite)
   },[])
+  const [queue,enqueue]=useState<Award[]>([])
+  const [replay,restart]=useState(0)
   const [memberId,setMemberId]=useState("")
   const league=useLeague(data,ready,restore,tab===2)
   const [selected,selectDay]=useState(n),[input,setInput]=useState("10")
@@ -62,12 +68,12 @@ export default function PushTo100(){
   const {panel,capture,show:present,dismiss:closePanel,reset}=usePresentation<DialogType>(reduced)
   const modal=panel?.id??null
   const arrival=usePageArrival(tab,reduced)
-  const scrollView=useElasticScroll(tab,reduced||modal!==null)
+  const scrollView=useElasticScroll(tab,reduced||modal!==null||queue.length>0)
   const toastTimer=useRef(0)
   const [nonce,setNonce]=useState(0)
-  const s=summarize(data,now),count=s.progress[n]||0,target=goal(data.plan,n)
+  const s=summarize(data,now),count=s.totals[n]||0,target=goal(data.plan,n)
   const push=usePush(ready,now,s)
-  const finished=count>=target,hasIce=s.frozen.has(n),finalWeek=idx===51
+  const hasIce=s.frozen.has(n),finalWeek=idx===51
   const rolled=s.rolls.has(idx),increment=(data.plan[idx+1]||target)-target
   const needsRoll=ready&&!warmup&&!finalWeek&&!rolled
   const selectedGoal=goal(data.plan,selected),selectedCount=s.progress[selected]||0
@@ -109,12 +115,18 @@ export default function PushTo100(){
     const action={type:"add" as const,row}
     const next=summarize(update(data,action),now),before=getBadges(s,now)
     const reached=next.done.has(day)&&!s.done.has(day)
-    const unlocked=getBadges(next,now).find((b,i)=>b.v>=b.goal&&before[i].v<b.goal)
+    const wins:Award[]=[]
+    getBadges(next,now).forEach((badge,id)=>{
+      if(badge.v>=badge.goal&&before[id].v<badge.goal)wins.push({id,badge})
+    })
+    const from=tier(leagueTotals(s.totals,now).xp),to=tier(leagueTotals(next.totals,now).xp)
+    if(to>from)wins.push({id:12,rank:to})
     commit(action)
     dismiss()
     buzz(reached?48:12)
-    if((reached||unlocked)&&!reduced)window.setTimeout(confetti,50)
-    showToast(unlocked?"Erfolg „"+unlocked.label+"“ freigeschaltet!":reached?"Tagesziel geschafft!":"+"+reps+" eingetragen",row.id)
+    if(wins.length){setToast(null);enqueue(wins);return}
+    if(reached&&!reduced)window.setTimeout(confetti,50)
+    showToast(reached?"Tagesziel geschafft!":"+"+reps+" eingetragen",row.id)
   }
   function remove(id:string){
     commit({type:"remove",id});buzz();setToast(null)
@@ -172,6 +184,7 @@ export default function PushTo100(){
         <button className="icon-btn glass settings" aria-label="Einstellungen" onClick={()=>show("settings")}><Settings size={23}/></button>
       </header>
       <main ref={arrival.main}>
+        <InstallHint open={()=>show("install")}/>
         {notice&&<button className="sync-error" onClick={()=>void sync()}><CloudOff size={17}/>{notice}<RotateCcw size={16}/></button>}
         <h1 className="sr-only">PushTo100 · {tabs[tab].name}</h1>
         {tab===0&&<div className="dashboard content-in">
@@ -181,7 +194,7 @@ export default function PushTo100(){
               <button className="tag" onClick={()=>show("year")}><Zap size={15} strokeWidth={2.5} fill="currentColor"/>{warmup?"Warm-up":"Woche "+(idx+1)}</button>
             </div>
             <div className="ring-hold">
-              <ActivityRing target={target} count={count} frozen={hasIce} onClick={()=>openLog(n)} reduced={reduced}/>
+              <ActivityRing best={s.progress[n]||0} target={target} count={count} frozen={hasIce} onClick={()=>openLog(n)} reduced={reduced}/>
             </div>
             {needsRoll?<div className="pending">
               <p>Würfle vor deinem ersten Satz das Ziel für nächste Woche aus.</p>
@@ -219,11 +232,13 @@ export default function PushTo100(){
         </div>}
         {tab===1&&<History now={n} s={s} onSelect={openLog}/>}
         {tab===2&&<League {...league} day={now} openProfile={pid=>{setMemberId(pid);show("member")}}/>}
-        {tab===3&&<div className="my-page"><Profile league={league} stats={s}/><Achievements now={n} s={s}/></div>}
+        {tab===3&&<div className="my-page"><Profile league={league} stats={s}/><Achievements now={n} s={s} onReplay={(badge,id)=>enqueue([{badge,id}])}/></div>}
       </main>
     </div>
     </div>
     </div>
+    {!panel&&queue.length>0&&<Unlock key={queue.length+"-"+replay} award={queue[0]} left={queue.length} reduced={reduced}
+      next={()=>enqueue(q=>q.slice(1))} skip={()=>enqueue([])} replay={()=>restart(r=>r+1)}/>}
     {toast&&<div className="toast" role="status"><Check size={18}/><span>{toast.label}</span>{toast.id&&<button onClick={()=>remove(toast.id!)}>Rückgängig</button>}</div>}
     {panel&&modal&&<Modal panel={panel} onClosed={finishClose} game={modal==="roll"} onDismiss={dismiss} label={labels[modal]}>
       {modal==="member"&&<MemberProfile league={league} pid={memberId} day={now} dismiss={dismiss}/>}
@@ -269,17 +284,7 @@ export default function PushTo100(){
         <p className="footnote">Sichere deinen Stand vor einem Gerätewechsel oder dem Löschen von App-Daten. Alle Tage folgen der deutschen Zeit.</p>
         <p className="footnote">Vibration ist nur auf unterstützten Geräten verfügbar.</p>
       </>}
-      {modal==="install"&&<div className="install">
-        <img alt="" src="./apple-touch-icon.png" width={76} height={76}/>
-        <h2>PushTo100 auf dem iPhone</h2>
-        <ol>
-          <li>Öffne diese Seite in <b>Safari</b>.</li>
-          <li>Tippe auf <b>Teilen</b>. Je nach Ansicht findest du es unter <b>…</b>.</li>
-          <li>Wähle <b>Zu Home-Bildschirm hinzufügen</b>.</li>
-          <li>Aktiviere <b>Als Web-App öffnen</b> und tippe auf <b>Hinzufügen</b>.</li>
-        </ol>
-        <button className="primary" onClick={()=>show("settings")}>Zurück zu den Einstellungen</button>
-      </div>}
+      {modal==="install"&&<InstallGuide dismiss={dismiss}/>}
       {modal==="roll"&&<div className="roll-reveal">
         <h2>{warmup?"Probewurf":"Wochenwurf"}</h2>
         <p className="roll-caption">{warmup?"Warm-up · ohne Wertung":"Dein Tagesziel für Woche "+(idx+2)}</p>
@@ -297,7 +302,10 @@ export default function PushTo100(){
       {modal==="streak"&&<div className="perk-sheet">
         <img src="./fire.webp" alt=""/>
         <h2>{daysText(s.streak)} Streak</h2>
-        <p>{s.streak===0?"Erreiche dein Tagesziel, um eine Serie zu starten.":"Jedes erreichte Tagesziel verlängert deine Serie um einen Tag."} Ein Freeze überbrückt eine Pause, ohne als Trainingstag zu zählen.</p>
+        <p><b>{s.done.has(n)?"Heute geschafft!":hasIce?"Heute schützt dich ein Freeze.":over?"Das Jahr ist abgeschlossen.":"Heute brauchst du "+target+" Liegestütze am Stück."}</b></p>
+        <p>Dein Streak zählt, an wie vielen Tagen hintereinander du dein Ziel in einem Satz schaffst. Jeder Tag zählt höchstens einmal. Mehrere kurze Sätze zählen zur Tagessumme, reichen aber nicht für den Streak.</p>
+        <p>Jeden Freitag bekommst du einen Freeze. Beim ersten verpassten Ziel schützt er deine Serie automatisch. Sie bleibt gleich lang.</p>
+        <p><b>Beispiel</b> · Nach 3 Tagen pausierst du mit Freeze. Du bleibst bei 3. Schaffst du morgen dein Ziel, bist du bei 4. Bei zwei Pausen in Folge oder einer Pause ohne Freeze beginnst du wieder bei 0.</p>
         <div className="inset"><div className="list-row">Bester Streak<b>{daysText(s.best)}</b></div><div className="list-row">Erreichte Ziele<b>{s.hits}</b></div></div>
         {warmup&&<p>Am 1. Januar beginnt deine Jahreswertung mit einem neuen Streak.</p>}
         <button className="primary" onClick={()=>show("ice")}><Snowflake size={20}/>Zum Freeze</button>
