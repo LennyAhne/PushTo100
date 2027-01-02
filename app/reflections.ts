@@ -110,7 +110,6 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   const port=nav.closest<HTMLElement>(".scrollport")!
   const main=port.querySelector("main")!
   const app=port.parentElement!
-  const cards=()=>main.querySelectorAll<HTMLElement>(".glass:not(.roll-card)")
   const outer=nav.querySelector<HTMLCanvasElement>(".dock-rim")!
   const ratio=Math.min(1.6,window.devicePixelRatio||1.25)
   const icons=new Map<string,HTMLImageElement>()
@@ -126,21 +125,6 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   }
   function invalidate(){dirty=true;request()}
   function rebuild(){resize=true;invalidate()}
-  function alignEdges(){
-    if(!wallpaper.naturalWidth)return
-    const height=window.innerHeight
-    const width=window.innerWidth>760?window.innerWidth:height*wallpaper.naturalWidth/wallpaper.naturalHeight
-    const left=(window.innerWidth-width)*.58
-    const visible=Array.from(cards(),card=>({card,rect:card.getBoundingClientRect()}))
-    for(const {card,rect} of visible){
-      if(rect.top>height||rect.bottom<0)continue
-      // An enlarged patch of the wallpaper bends inwards along each rim.
-      const m=1.085
-      card.style.setProperty("--rim-size",width*m+"px "+height*m+"px")
-      card.style.setProperty("--rim-x",((left-rect.left)*m-rect.width*.0425)+"px")
-      card.style.setProperty("--rim-y",(-rect.top*m-rect.height*.0425)+"px")
-    }
-  }
   function drawSource(rect:DOMRect){
     const w=strip.width/ratio,h=strip.height/ratio
     const origin={left:rect.left-pad,top:rect.top-pad,width:w,height:h}
@@ -157,7 +141,6 @@ export function mountReflections(nav:HTMLElement,reduced:boolean){
   function render(now:number){
     frame=0
     if(disposed||document.hidden||!nav.isConnected)return
-    if(dirty)alignEdges()
     const rect=outer.getBoundingClientRect()
     if(!rect.width||!rect.height)return
     if(resize){

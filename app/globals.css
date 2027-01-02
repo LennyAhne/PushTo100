@@ -576,14 +576,10 @@ main .glass,main .goal.glass,.top .settings{
   -webkit-backdrop-filter:blur(8px) saturate(121%) brightness(1.045);
   box-shadow:inset 1px 1.5px 1px #fff9,inset -1px -2px 3px #5384be36,inset 0 0 13px #fff7,0 1px 2px #19457a23,0 14px 32px -14px #18498c46
 }
+/* Keep the bevel in card coordinates, including during native inertial scrolling. */
 main .glass:not(.roll-card):before{
-  content:"";position:absolute;inset:0;border-radius:inherit;padding:5px;pointer-events:none;
-  background-image:url(./aurora.webp);background-repeat:no-repeat;
-  background-size:var(--rim-size,100% 100%);
-  background-position:calc(var(--rim-x,0px) + var(--glint-x)) calc(var(--rim-y,0px) + var(--glint-y));
-  opacity:.64;
-  -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 1px 2px 2px #ffffff90,inset -1px -2px 3px #4f87c333,inset 0 0 0 3px #ffffff26
 }
 main .glass:not(.roll-card):after,.top .settings:after{
   padding:1.55px;background:linear-gradient(var(--edge-angle),white 2%,#fff5 17%,#fff2 36%,#ffffffde 51%,#e0f6ff55 65%,#ffffffe6 93%)
