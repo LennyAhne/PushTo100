@@ -8,7 +8,8 @@ import {invitationCode} from "../lib/invitation"
 import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
 
 type Player={stats?:import("./History").ProfileStats,photo?:string|null,name:string,pid:string,sums:number[],days:number,streak:number}
-type Board={watchlist?:string[],nextRename?:number,players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
+type Access={mode:"code"|"closed"|"open",links:boolean,approval:boolean,version:number,requests:{ticket:string,name:string}[]}
+type Board={access?:Access,watchlist?:string[],nextRename?:number,players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
 const endpoint=pushHost+"/league"
 const storage=()=>localStorage
 const user=()=>storage().getItem("league-user")
@@ -78,7 +79,9 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
         const saved=result.players.find(p=>p.pid===result.pid)?.photo
         if((saved||"")!==args.photo)throw Error("Ligabild konnte nicht aktualisiert werden.")
       }
+      if(action==="access"&&!result.access)throw Error("Server wird aktualisiert. Bitte erneut versuchen.")
       set(result)
+      if(action==="access")msg("Beitrittseinstellungen gespeichert.")
       if(action!=="sync"||!result.data)return
       const next=sameSnapshot(result.data,sent)?live.current:mergeLeagueSnapshot(base?.data||null,live.current,result.data)
       storage().setItem(baseKey,JSON.stringify({rev:result.rev,data:result.data}))
@@ -102,12 +105,12 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
         try{await auth("sendOobCode",{requestType:"PASSWORD_RESET",email})}catch(e){if(!(e instanceof LeagueAuthError)||e.code!=="EMAIL_NOT_FOUND")throw e}
         msg("Falls ein Konto zu dieser Adresse besteht, erhältst du eine E-Mail zum Zurücksetzen. Prüfe auch den Spam-Ordner.");return
       }
-      const raw=String(form.get("code")||"").trim(),code=invitationCode(raw),name=String(form.get("name")||"").trim()
-      if(mode==="join"&&raw&&!code)throw Error("Bitte den vollständigen Einladungslink oder Code eingeben.")
+      const raw=String(form.get("code")||"").trim(),code=invitationCode(raw)||raw,name=String(form.get("name")||"").trim()
+      if(mode==="join"&&raw&&raw===password)throw Error("Wähle ein eigenes Passwort, das sich vom Liga-Code unterscheidet.")
       const account=await registerOrSignIn(auth,email,password,mode==="join")
       const {idToken,localId,refreshToken}=account
       await post(endpoint,{action:mode,name,code},idToken)
-      if(mode==="join"&&!user()&&data.rows.length&&!storage().getItem(localKey+":"+localId)&&confirm("Dein bisheriges Training in dieses Konto kopieren? Die lokale Kopie bleibt erhalten.")){
+      if(!user()&&data.rows.length&&!storage().getItem(localKey+":"+localId)&&confirm("Dein bisheriges Training in dieses Konto kopieren? Die lokale Kopie bleibt erhalten.")){
         storage().setItem(localKey+":"+localId,JSON.stringify({revision:1,current:data}))
       }
       changeAccount(localId,refreshToken)
@@ -155,12 +158,12 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
       <div className="league-head"><h2>Freundesliga</h2>{logged?<button aria-label="Aktualisieren" disabled={busy} onClick={()=>sync()}><RefreshCw size={19}/></button>:<Users/>}</div>
       {!logged?<form onSubmit={e=>{e.preventDefault();enter(new FormData(e.currentTarget),(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="reset"?"reset":join?"join":"login")}}>
         <div className="segments" data-index={Number(join)}>{["Anmelden","Beitreten"].map((x,i)=><button type="button" aria-pressed={join===!!i} key={x} onClick={()=>toggle(!!i)}>{x}</button>)}</div>
-        {join&&<><input aria-label="Einladungslink oder Code" placeholder="Einladungslink oder Code" name="code" value={code} onChange={e=>setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/><input aria-label="Benutzername" name="name" required pattern="[a-zA-Z0-9_.\-]{2,20}" title="2–20 Zeichen, ohne Leerzeichen" placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
+        {join&&<><input aria-label="Liga-Code oder Einladungslink" placeholder="Liga-Code oder Einladungslink" name="code" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/><input aria-label="Benutzername" name="name" required pattern="[a-zA-Z0-9_.\-]{2,20}" title="2–20 Zeichen, ohne Leerzeichen" placeholder="Benutzername" maxLength={20} autoComplete="nickname"/></>}
         <input aria-label="E-Mail" name="email" type="email" required autoCapitalize="none" autoComplete="email" placeholder="E-Mail"/>
         <input aria-label="Passwort" name="password" type="password" required minLength={8} autoComplete={join?"new-password":"current-password"} placeholder="Passwort · mind. 8 Zeichen"/>
         <button className="primary" disabled={busy}>{join?"Beitreten":"Anmelden"}</button>
         <button value="reset" formNoValidate disabled={busy}>Passwort vergessen?</button>
-        <p>Privater Einladungslink statt Bestätigungsmail. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
+        <p>{join&&"Gib den gemeinsamen Liga-Code oder deinen Einladungslink ein. Bei offenem Beitritt bleibt das Feld leer. Verwende ein eigenes Passwort. "}Mitglieder sehen deinen Namen, Statistiken, Abzeichen und dein freigegebenes Foto.</p>
       </form>:board&&<>
         <div className="segments" data-index={Number(watchOnly)}>
           {["Alle","Watchlist"].map((label,i)=><button key={label} aria-pressed={watchOnly===!!i} onClick={()=>{
@@ -191,9 +194,59 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
       <p role="status">{note||(busy?"Verbinde …":"")}</p>
       {logged&&<button onClick={logout} disabled={busy}>Abmelden</button>}
     </div>
-    {board?.owner&&<div className="glass league-card"><h2>Deine Einladungen</h2><p>Ein Link pro Person · 7 Tage gültig</p>
-      <button className="primary" disabled={busy} onClick={()=>sync("invite")}>Einladung erstellen</button>
+    {board?.owner&&<details className="glass administration">
+      <summary>Ligaverwaltung {board.access?.requests.length?<span>{board.access.requests.length} offen</span>:null}</summary>
+      <div className="league-card">
+      {board.access&&<AccessSettings key={board.access.version} access={board.access} busy={busy} sync={sync}/>}
+      {board.access?.requests.map(({ticket,name})=><div className="request-row" key={ticket}>
+        <strong>{name}</strong>
+        <button disabled={busy} onClick={()=>sync("approve",{ticket})}>Annehmen</button>
+        <button disabled={busy} onClick={()=>sync("reject",{ticket})}>Ablehnen</button>
+      </div>)}
+      <p role="status">{note}</p>
+      <h3>Einweg-Links</h3><p>{board.access?.links===false?"Pausiert. Bestehende Links behalten ihr Ablaufdatum.":"Ein Link pro Person · 7 Tage gültig"}</p>
+      <button className="primary" disabled={busy||board.access?.links===false} onClick={()=>sync("invite")}>Einladung erstellen</button>
       {board.invites.map(({code},i)=><div className="league-head" key={code}><button onClick={async()=>{const url=location.origin+location.pathname+"#liga="+code;try{await navigator.clipboard.writeText(url);copy(code)}catch{prompt("Link kopieren",url)}}}><Copy size={17}/>{copied===code?"Kopiert":"Link "+(i+1)+" kopieren"}</button><button onClick={()=>sync("revoke",{code})}>Widerrufen</button></div>)}
-      {board.blocked.map(p=><button key={p.pid} onClick={()=>sync("toggle",{pid:p.pid})}>{p.name} freigeben</button>)}</div>}
+      {board.blocked.map(p=><button key={p.pid} onClick={()=>sync("toggle",{pid:p.pid})}>{p.name} freigeben</button>)}</div></details>}
   </section>
+}
+
+function AccessSettings({access,busy,sync}:{access:Access,busy:boolean,sync:ReturnType<typeof useLeague>["sync"]}){
+  const [mode,choose]=useState(access.mode)
+  const [links,allow]=useState(access.links)
+  const [approval,review]=useState(access.approval)
+  const [secret,change]=useState("")
+  const [visible,reveal]=useState(false)
+  const [status,tell]=useState("")
+  const dirty=mode!==access.mode||links!==access.links||approval!==access.approval||!!secret.trim()
+  const labels={closed:"Geschlossen",code:"Liga-Code",open:"Offen"}
+  return <form className="access-form" onSubmit={e=>{
+    e.preventDefault()
+    if(mode==="open"&&!approval&&!confirm("Jeder mit einem Konto kann ohne Code und ohne Freigabe auf die Liga und ihre Profile zugreifen. Öffnen?"))return
+    if(mode==="code"&&secret.trim()&&access.mode==="code"&&!confirm("Bisherigen Liga-Code ersetzen? Bestehende Mitglieder behalten ihren Zugang."))return
+    void sync("access",{mode,approval,links,version:access.version,secret:mode==="code"?secret.trim():""})
+  }}>
+    <h3>Beitritt</h3>
+    <p>Aktiv · {labels[access.mode]}{access.links?" + Einweg-Links":""}{access.approval?" · mit Freigabe":""}</p>
+    <div className="segments three" data-index={Object.keys(labels).indexOf(mode)}>
+      {(["closed","code","open"] as const).map(k=><button type="button" key={k} aria-pressed={mode===k} onClick={()=>{choose(k);change("");tell("");reveal(false)}}>{labels[k]}</button>)}
+    </div>
+    {mode==="code"?<>
+      <input type={visible?"text":"password"} aria-label="Neuer Liga-Code" placeholder={access.mode==="code"?"Leer lassen zum Beibehalten":"Liga-Code · mind. 10 Zeichen"} autoComplete="new-password" spellCheck={false} autoCapitalize="none" value={secret} onChange={e=>{change(e.target.value);tell("")}} minLength={10} maxLength={80} required={access.mode!=="code"}/>
+      <div className="league-head">
+        <button type="button" onClick={()=>reveal(!visible)}>{visible?"Verbergen":"Anzeigen"}</button>
+        <button type="button" onClick={()=>{change(crypto.randomUUID().replaceAll("-","").slice(0,16));reveal(true);tell("")}}>Generieren</button>
+        <button type="button" disabled={secret.trim().length<10} onClick={async()=>{
+          try{await navigator.clipboard.writeText(secret.trim());tell("Code kopiert. Zum Aktivieren speichern.")}
+          catch{reveal(true);tell("Bitte den Code von Hand kopieren.")}
+        }}>Kopieren</button>
+      </div>
+      <p>{status||"Code vor dem Speichern kopieren. Danach kannst du ihn nur ersetzen. Gib ihn mit der normalen App-Adresse weiter."}</p>
+    </>:<p>{mode==="open"?"Jeder kann sich ohne Liga-Code bewerben.":"Kein Beitritt mit Liga-Code. Beim Speichern wird ein bisheriger Code entfernt."}</p>}
+    <label><input type="checkbox" checked={approval} onChange={e=>review(e.target.checked)}/>Neue Mitglieder manuell freigeben</label>
+    <label><input type="checkbox" checked={links} onChange={e=>allow(e.target.checked)}/>Einweg-Links erlauben</label>
+    {mode==="closed"&&!links&&<p>Alle neuen Beitritte sind gesperrt. Bestehende Konten bleiben aktiv.</p>}
+    <button className="primary" disabled={busy||!dirty}>Einstellungen speichern</button>
+    {access.requests.length>0&&<h3>Anfragen · 7 Tage gültig</h3>}
+  </form>
 }

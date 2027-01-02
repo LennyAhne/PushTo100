@@ -744,3 +744,16 @@ dialog .sheet:has(.member-card){width:min(440px,93%);max-height:min(85dvh,820px)
 .member-card .badge strong{font-size:.86rem}
 .member-card .badge span,.member-card .badge small{font-size:.72rem}
 .member-card .text-btn{color:#b12434}
+
+.administration summary{cursor:pointer;list-style:none;padding:17px 22px;display:flex;align-items:center;gap:8px;font-weight:650;color:#234266}
+.administration summary::-webkit-details-marker{display:none}
+.administration summary:after{content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin-left:auto}
+.administration[open] summary:after{transform:rotate(225deg)}
+.administration summary span{color:#075ed2;font-size:.8rem}
+.administration .league-card{padding-top:6px}
+.access-form label{display:flex;align-items:center;gap:10px;font-size:.91rem;min-height:42px}
+.access-form input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#096aff;padding:0}
+.access-form .segments button,.access-form .league-head button{font-size:clamp(.72rem,3.3vw,.87rem);padding:0}
+.administration button:disabled{opacity:.48}
+.request-row{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:.86rem}
+.request-row strong{overflow-wrap:anywhere}
