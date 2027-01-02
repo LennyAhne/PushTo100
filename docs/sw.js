@@ -1,7 +1,7 @@
 // The entire shell is replaced only once every local file has loaded.
 const base = self.registration.scope
 const prefix = "pushto100-shell:" + new URL(base).pathname + ":"
-const cacheName = prefix + "5be28addbdc9a39a"
+const cacheName = prefix + "955b3ebb24044328"
 const urls = ["index.html","app.js","app.css","apple-touch-icon.png","aurora.webp","crystal.webp","favicon.svg","fire.webp","freeze.webp","geist.woff2","manifest.webmanifest","push-192.png","push-512.png"].map(path => new URL(path, base).href)
 const home = new URL("index.html", base).href
 self.addEventListener("install", event => {

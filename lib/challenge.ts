@@ -72,20 +72,28 @@ export function summarize(data:Data,now:number) {
 
 // A common weekly reference keeps each player's random dice plan out of scoring.
 export const dailyLimit=(day:number)=>10+Math.round(90*week(day)/51)
-export function credited(reps:number,day:number){
+// Period 0 is the annual board; periods 1–4 are the calendar quarters.
+export const seasonIndex=(day:number)=>1+Number(day>=90)+Number(day>=181)+Number(day>=273)
+export const bonusHundredths=[0,25,33,50,100] as const
+function creditHundredths(reps:number,day:number){
   const limit=dailyLimit(day)
-  return Math.min(reps,limit)+Math.min(Math.max(0,reps-limit),2*limit)/4
+  return Math.min(reps,limit)*100+
+    Math.min(Math.max(0,reps-limit)*bonusHundredths[seasonIndex(day)],50*limit)
+}
+export function credited(reps:number,day:number){
+  return creditHundredths(reps,day)/100
 }
 export function leagueTotals(totals:Record<number,number>,now:number){
-  const credits=[0,0,0,0,0]
+  const cents=[0,0,0,0,0]
   let days=0
   for(const [key,reps] of Object.entries(totals)){
     const day=Number(key)
     if(day<0||day>now||day>LAST||!reps)continue
     days++
-    const points=credited(reps,day)
-    credits[0]+=points
-    credits[1+Number(day>=90)+Number(day>=181)+Number(day>=273)]+=points
+    const season=seasonIndex(day)
+    const credit=creditHundredths(reps,day)
+    cents[0]+=credit
+    cents[season]+=credit
   }
-  return {credits,days,xp:Math.floor(credits[0]+days*20)}
+  return {credits:cents.map(n=>n/100),days,xp:Math.floor(cents[0]/100)+days*20}
 }

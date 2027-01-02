@@ -268,13 +268,13 @@ test("Liga-Code, Rotation, Sperre und manuelle Freigabe ohne Datenverlust",async
 })
 
 test("150 % pro Tag, volle Rohwerte und XP für regelmäßiges Training",async()=>{
- const {dailyLimit,credited,leagueTotals}=await import("../lib/challenge.ts")
+ const {dailyLimit,credited,leagueTotals,seasonIndex,bonusHundredths}=await import("../lib/challenge.ts")
  assert.equal(dailyLimit(1),10)
  assert.equal(dailyLimit(364),100)
  for(let day=0;day<=364;day++){
    const limit=dailyLimit(day)
    assert.equal(credited(limit,day),limit)
-   assert.equal(credited(limit+1,day),limit+.25)
+   assert.equal(credited(limit+1,day),limit+bonusHundredths[seasonIndex(day)]/100)
    assert.equal(credited(3*limit,day),1.5*limit)
    assert.equal(credited(9999,day),1.5*limit)
  }
@@ -285,4 +285,31 @@ test("150 % pro Tag, volle Rohwerte und XP für regelmäßiges Training",async()
  assert.equal(board.stats.total,300)
  assert.equal(board.xp,35)
  assert.ok(leagueTotals({0:10,1:10},1).credits[0]>board.credits[0])
+})
+
+test("Jahreswertung summiert die Season-Punkte, 150 % Tageslimit",async()=>{
+ const {dailyLimit,credited,leagueTotals,seasonIndex,bonusHundredths}=await import("../lib/challenge.ts")
+ for(const [day,season,factor] of [[0,1,25],[89,1,25],[90,2,33],[180,2,33],[181,3,50],[272,3,50],[273,4,100],[364,4,100]]){
+   const g=dailyLimit(day)
+   assert.equal(seasonIndex(day),season)
+   assert.equal(bonusHundredths[season],factor)
+   assert.equal(credited(g+1,day),g+factor/100)
+   assert.equal(credited(g,day),g)
+   assert.equal(credited(9999,day),g*1.5)
+   const {credits,xp}=leagueTotals({[day]:g+1},day)
+   assert.equal(credits[0],g+factor/100)
+   assert.equal(credits[season],g+factor/100)
+   assert.equal(xp,Math.floor(g+factor/100)+20)
+ }
+ // Hundredths must accumulate exactly before flooring for the ranking.
+ const entries=Object.fromEntries(Array.from({length:100},(_,i)=>[i+90,dailyLimit(i+90)+1]).filter(([d])=>d<181))
+ const sum=Object.keys(entries).reduce((a,d)=>a+dailyLimit(+d)*100+33,0)
+ assert.equal(leagueTotals(entries,364).credits[2],sum/100)
+ assert.equal(leagueTotals(entries,364).credits[0],sum/100)
+ const all=Object.fromEntries([0,90,181,273].map(d=>[d,dailyLimit(d)+5]))
+ const totals=leagueTotals(all,364)
+ const cents=[0,90,181,273].reduce((a,d)=>a+dailyLimit(d)*100+5*bonusHundredths[seasonIndex(d)],0)
+ assert.equal(totals.credits[0],cents/100)
+ assert.equal(totals.xp,Math.floor(cents/100)+80)
+ assert.equal(Math.round(totals.credits.slice(1).reduce((a,n)=>a+n,0)*100),cents)
 })

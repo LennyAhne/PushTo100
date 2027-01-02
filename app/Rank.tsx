@@ -19,8 +19,8 @@ export function RankGuide({xp}:{xp:number}){
   const next=tiers[tier(xp)+1]
   return <details className="rank-guide">
     <summary>{next?"Noch "+(next.min-xp).toLocaleString("de-DE")+" XP bis "+next.name:"Höchster Rang erreicht"}</summary>
-    <p>Du erhältst 1 XP pro Ligapunkt und 20 XP pro Trainingstag im Jahr 2027. Bruchteile zählen mit und werden erst bei der Jahressumme abgerundet.</p>
-    <p>Jeden Tag zählen Wiederholungen bis zur gemeinsamen Wochengrenze voll, danach zu 25 %. Bei 150 % der Grenze ist Schluss. Das gilt auch für das Training ohne Konto.</p>
+    <p>Du erhältst 1 XP pro Punkt der Jahreswertung und 20 XP pro Trainingstag im Jahr 2027. Bruchteile zählen mit und werden erst bei der Jahressumme abgerundet.</p>
+    <p>Jeden Tag zählen Wiederholungen bis zur gemeinsamen Wochengrenze voll, danach je nach Season zu 25 %, 33 %, 50 % oder 100 %. Bei 150 % der Grenze ist Schluss. Das gilt auch für das Training ohne Konto.</p>
     {tiers.map(r=><div key={r.name}><span><i style={{background:r.color}}/>{r.name}</span><b>{r.min.toLocaleString("de-DE")} XP</b></div>)}
   </details>
 }

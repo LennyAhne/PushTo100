@@ -3,7 +3,7 @@ import {Medal,Users,ChevronLeft,ChevronRight,Copy,Crown,RefreshCw} from "lucide-
 import {pushHost} from "./push-host"
 import {KEY,type Snapshot} from "../lib/device"
 import {Avatar} from "./Rank"
-import {today,dailyLimit,clampDay} from "../lib/challenge"
+import {today,dailyLimit,clampDay,bonusHundredths,seasonIndex} from "../lib/challenge"
 import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
 import {invitationCode} from "../lib/invitation"
 import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
@@ -121,7 +121,7 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
 }
 export function League({board,note,busy,logged,sync,enter,logout,day,openProfile}:ReturnType<typeof useLeague>&{day:number,openProfile:(pid:string)=>void}){
   const [code,setCode]=useState(()=>invitationCode(location.hash))
-  const [join,toggle]=useState(location.hash.startsWith("#liga=")),[period,periodSet]=useState(1+[90,181,273].filter(n=>today()>=n).length)
+  const [join,toggle]=useState(location.hash.startsWith("#liga=")),[period,periodSet]=useState(seasonIndex(today()))
   useEffect(()=>{
     const invite=()=>{if(location.hash.startsWith("#liga=")){setCode(invitationCode(location.hash));toggle(true)}}
     window.addEventListener("hashchange",invite)
@@ -187,8 +187,8 @@ export function League({board,note,busy,logged,sync,enter,logout,day,openProfile
         <div className="segments three" data-index={metric}>{["Ligapunkte","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>
         {metric===1?<p><b>{day<0?"Start am 1. Januar":(day>364?"Abschluss":"Heute")+" · Tag "+(clampDay(day)+1)+" von 365"}</b><br/>Trainingstage im ganzen Jahr</p>:metric===2?<p>Aktuelle Serie in Tagen · unabhängig von der Season</p>:
           <details className="rank-guide"><summary>So zählen deine Liegestütze</summary>
-            <p>Diese Woche zählen täglich die ersten {dailyLimit(day)} voll. Jede weitere Wiederholung bringt 0,25 Punkte, bis maximal {(dailyLimit(day)*1.5).toLocaleString("de-DE")} Punkte pro Tag.</p>
-            <p>Die Grenze steigt für alle von 10 auf 100. Dein persönliches Würfelziel gilt für den Streak. Bruchteile werden gesammelt. Für den Platz zählen ganze Punkte. Im Profil siehst du alle Wiederholungen.</p>
+            <p>Bis zur gemeinsamen Tagesgrenze zählt jede Wiederholung voll. {period===0?"Die Jahreswertung addiert alle vier Season-Wertungen.":"In Season "+period+" bringt jede weitere Wiederholung "+(bonusHundredths[period]/100).toLocaleString("de-DE")+" Punkte."} Pro Tag zählen maximal 150 % der Tagesgrenze.</p>
+            <p>Aktuelle Tagesgrenze: {dailyLimit(day)}. Die Grenze steigt für alle von 10 auf 100. Über der Grenze gelten 0,25 (S1), 0,33 (S2), 0,50 (S3) und 1 (S4) Punkte pro Wiederholung. Dein persönliches Würfelziel gilt für den Streak. Bruchteile werden gesammelt. Für den Platz zählen ganze Punkte. Im Profil siehst du alle Wiederholungen.</p>
           </details>}
         <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>openProfile(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><Avatar p={players[i]}/><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
         {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+1).toLocaleString("de-DE")+" Punkte bis zum Überholen":""}</p>}
