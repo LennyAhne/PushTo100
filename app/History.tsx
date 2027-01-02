@@ -3,6 +3,7 @@ import {useState} from "react"
 import {Activity,Award,ChartNoAxesColumn,Check,ChevronLeft,ChevronRight,Clock3,Flame,Goal,LockKeyhole,Medal,Mountain,Orbit,Rocket,Snowflake,Star,Trophy,Zap} from "lucide-react"
 import {asDate,asDay,dateLong,FIRST,format,monday,range,repsText,summarize} from "@/lib/challenge"
 type Stats=ReturnType<typeof summarize>
+export type ProfileStats=Pick<Stats,"total"|"hits"|"streak"|"best"|"peak"|"bestSet"|"warmup">
 type Props={now:number,s:Stats,onSelect:(n:number)=>void}
 export const weekdays=["Mo","Di","Mi","Do","Fr","Sa","So"]
 export function Days({days,now,s,onSelect,month}:{days:number[],month?:number}&Props){
@@ -58,10 +59,10 @@ export function History({now,s,onSelect}:Props){
     </div>
   </div>
 }
-export function getBadges(s:Stats,now:number) {
+export function getBadges(s:ProfileStats,now:number) {
   const best=now<0?0:s.best,total=now<0?0:s.total,peak=now<0?0:s.peak
   return [
-    {label:"Aufgewärmt",desc:"10 im Warm-up",v:Math.max(...range(4,FIRST).map(n=>s.totals[n]||0)),goal:10,Icon:Zap},
+    {label:"Aufgewärmt",desc:"10 im Warm-up",v:s.warmup,goal:10,Icon:Zap},
     {label:"Los geht’s",desc:"1 Tagesziel erreicht",v:now<0?0:s.hits,goal:1,Icon:Rocket},
     {label:"Hattrick",desc:"3 Tage Streak",v:best,goal:3,Icon:Flame},
     {label:"Dreistellig",desc:"100 insgesamt",v:total,goal:100,Icon:Star},
@@ -75,11 +76,11 @@ export function getBadges(s:Stats,now:number) {
     {label:"PushTo100",desc:"100 an einem Tag",v:peak,goal:100,Icon:Trophy}
   ]
 }
-export function Achievements({s,now}:{s:Stats,now:number}){
+export function Achievements({s,now,compact=false}:{s:ProfileStats,now:number,compact?:boolean}){
   const badges=getBadges(s,now)
-  return <article className="glass awards content-in">
-    <div className="section-head"><h2>Deine Erfolge</h2><span className="tag">{badges.filter(b=>b.v>=b.goal).length} von {badges.length}</span></div>
-    {now<0&&<p className="subtle">Hol dir jetzt das Warm-up-Abzeichen. Die Jahreswertung startet am 1. Januar.</p>}
+  return <article className={compact?"member-awards":"glass awards content-in"}>
+    <div className="section-head"><h2>{compact?"Abzeichen":"Deine Erfolge"}</h2><span className="tag">{badges.filter(b=>b.v>=b.goal).length} von {badges.length}</span></div>
+    {!compact&&now<0&&<p className="subtle">Hol dir jetzt das Warm-up-Abzeichen. Die Jahreswertung startet am 1. Januar.</p>}
     <div className="badge-grid">
     {badges.map(({label,desc,v,goal,Icon},i)=><div className={'badge tone'+i%4+(v>=goal?' won':'')} key={label}>
       <div className="medallion"><Icon strokeWidth={2.2}/></div>

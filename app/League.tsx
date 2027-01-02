@@ -7,7 +7,7 @@ import {mergeLeagueSnapshot,sameSnapshot} from "../lib/league-sync"
 import {invitationCode} from "../lib/invitation"
 import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
 
-type Player={name:string,pid:string,sums:number[],days:number,streak:number}
+type Player={stats?:import("./History").ProfileStats,photo?:string|null,name:string,pid:string,sums:number[],days:number,streak:number}
 type Board={watchlist?:string[],nextRename?:number,players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
 const endpoint=pushHost+"/league"
 const storage=()=>localStorage
@@ -74,6 +74,10 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
       const result:Board=await post(endpoint,{action,...args,rev:base?.rev??0,data:action==="sync"?sent:undefined},session.current.token)
       if(KEY!==localKey+":"+user())return
       if(action==="rename"&&result.nextRename===undefined)throw Error("Namensänderungen sind auf dem Server noch nicht verfügbar.")
+      if(action==="portrait"&&"photo" in args){
+        const saved=result.players.find(p=>p.pid===result.pid)?.photo
+        if((saved||"")!==args.photo)throw Error("Ligabild konnte nicht aktualisiert werden.")
+      }
       set(result)
       if(action!=="sync"||!result.data)return
       const next=sameSnapshot(result.data,sent)?live.current:mergeLeagueSnapshot(base?.data||null,live.current,result.data)
@@ -111,7 +115,7 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
   }
   return {board,note,busy,logged,sync,enter,logout:()=>{login(false);changeAccount("","")}}
 }
-export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType<typeof useLeague>&{day:number}){
+export function League({board,note,busy,logged,sync,enter,logout,day,openProfile}:ReturnType<typeof useLeague>&{day:number,openProfile:(pid:string)=>void}){
   const [code,setCode]=useState(()=>invitationCode(location.hash))
   const [join,toggle]=useState(location.hash.startsWith("#liga=")),[period,periodSet]=useState(1+[90,181,273].filter(n=>today()>=n).length)
   useEffect(()=>{
@@ -119,7 +123,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
     window.addEventListener("hashchange",invite)
     return ()=>window.removeEventListener("hashchange",invite)
   },[])
-  const [metric,metricSet]=useState(0),[detail,select]=useState(""),[copied,copy]=useState("")
+  const [metric,metricSet]=useState(0),[copied,copy]=useState("")
   const list=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>())
   const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:p.sums[period]
   const [watchOnly,filter]=useState(()=>{try{return storage().getItem(KEY+":filter")==="watch"}catch{return false}})
@@ -160,7 +164,7 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
       </form>:board&&<>
         <div className="segments" data-index={Number(watchOnly)}>
           {["Alle","Watchlist"].map((label,i)=><button key={label} aria-pressed={watchOnly===!!i} onClick={()=>{
-            filter(!!i);edit(false);select("")
+            filter(!!i);edit(false)
             try{storage().setItem(KEY+":filter",i?"watch":"all")}catch{}
           }}>{label}</button>)}
         </div>
@@ -178,11 +182,10 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
         {day<0&&<p>Warm-up bis 31.12. · Das Ranking startet am 1. Januar.</p>}
         <div className="segments three" data-index={metric}>{["Liegestütze","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>
         {metric!==0&&<p>{metric===1?"Trainingstage im ganzen Jahr":"Aktuelle Serie in Tagen"} · unabhängig von der Season</p>}
-        <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>select(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
+        <div className="podium" key={period+"-"+metric}>{[1,0,2].map(i=>players[i]&&<button key={i} onClick={()=>openProfile(players[i].pid)}><span>{ranks[i]===1?<Crown/>:<Medal/>}{ranks[i]}</span><b>{players[i].name}</b><strong>{points(players[i]).toLocaleString("de-DE")}</strong></button>)}</div>
         {me>=0&&<p>Du bist auf Platz {ranks[me]}{ranks[me]>1&&metric===0?" · Noch "+(points(players[ranks[me]-2])-points(players[me])+1)+" bis zum Überholen":""}</p>}
         <div ref={list}>{players.map((p,i)=><div key={p.pid} data-player={p.pid}>
-          <button className={"player "+(i===me?"mine":"")} onClick={()=>select(detail===p.pid?"":p.pid)}><b>{ranks[i]}</b><span>{p.name}</span><b>{points(p).toLocaleString("de-DE")}</b></button>
-          {detail===p.pid&&<div className="profile"><p>{p.days} Trainingstage · {p.streak} Tage Streak</p><p>{p.sums.slice(1).map((v,i)=>"S"+(i+1)+" · "+v).join("　")}</p>{board.owner&&i!==me&&<button onClick={()=>confirm(p.name+" sperren?")&&sync("toggle",{pid:p.pid})}>Zugang sperren</button>}</div>}
+          <button className={"player "+(i===me?"mine":"")} onClick={()=>openProfile(p.pid)}><b>{ranks[i]}</b><span>{p.name}</span><b>{points(p).toLocaleString("de-DE")}</b></button>
         </div>)}</div>
       </>}
       <p role="status">{note||(busy?"Verbinde …":"")}</p>

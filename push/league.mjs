@@ -27,13 +27,15 @@ export function score(data,day){
     sums[1+Number(row.day>=90)+Number(row.day>=181)+Number(row.day>=273)]+=row.reps
     days.add(row.day)
   }
-  return {sums,days:days.size,streak:day<0?0:summarize(data,day).streak}
+  const {total,hits,streak,best,peak,bestSet,warmup}=summarize(data,day)
+  return {sums,days:days.size,streak:day<0?0:streak,stats:{total,hits,streak,best,peak,bestSet,warmup}}
 }
 export class LeagueStore{
   constructor(ctx){
     this.sql=ctx.storage.sql
     this.sql.exec("CREATE TABLE IF NOT EXISTS players(uid TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, snapshot TEXT, rev INTEGER DEFAULT 0, active INTEGER DEFAULT 1, pid TEXT UNIQUE)")
     this.sql.exec("CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, nextRename INTEGER DEFAULT 0, watchlist TEXT DEFAULT '[]')")
+    this.sql.exec("CREATE TABLE IF NOT EXISTS portraits(uid TEXT PRIMARY KEY, photo TEXT NOT NULL)")
     this.sql.exec("CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, expires INTEGER)")
   }
   async fetch(req){
@@ -55,6 +57,13 @@ export class LeagueStore{
     if(!me)return fail("Zum Beitreten Einladung und Benutzernamen eingeben.",403)
     if(!me.active)return fail("Zugang gesperrt.",403)
     const profile=query("SELECT nextRename,watchlist FROM profiles WHERE uid=?",uid)[0]||{nextRename:0,watchlist:"[]"}
+    if(b.action==="portrait"){
+      if(b.photo==="")query("DELETE FROM portraits WHERE uid=?",uid)
+      else{
+        if(typeof b.photo!=="string"||b.photo.length>12000||!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(b.photo))return fail("Bild ungültig oder zu groß.")
+        query("INSERT INTO portraits(uid,photo) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET photo=excluded.photo",uid,b.photo)
+      }
+    }
     if(b.action==="rename"){
       const name=typeof b.name==="string"?b.name.trim():""
       if(!/^[a-zA-Z0-9_.-]{2,20}$/.test(name))return fail("Wähle 2–20 Zeichen aus A–Z, a–z, 0–9, Punkt, Unter- und Bindestrich.")
@@ -92,7 +101,7 @@ export class LeagueStore{
         me.rev++
       }
     }
-    const players=query("SELECT * FROM players WHERE active=1").map(p=>({name:p.name,pid:p.pid,...score(JSON.parse(p.snapshot)||{rows:[],plan:[10]},day)}))
+    const players=query("SELECT players.*,portraits.photo FROM players LEFT JOIN portraits USING(uid) WHERE active=1").map(p=>({name:p.name,pid:p.pid,photo:p.photo,...score(JSON.parse(p.snapshot)||{rows:[],plan:[10]},day)}))
     return result({nextRename:profile.nextRename,watchlist:JSON.parse(profile.watchlist),pid:me.pid,rev:me.rev,data:JSON.parse(me.snapshot),players,owner,
       invites:owner?query("SELECT code FROM invites WHERE expires>? ORDER BY expires DESC",Date.now()):[],
       blocked:owner?query("SELECT pid,name FROM players WHERE active=0"):[]})

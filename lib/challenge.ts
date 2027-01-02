@@ -66,5 +66,6 @@ export function summarize(data:Data,now:number) {
   const available=!spent.has(week(end))
   const canFreeze=available&&streak>0&&!done.has(now)&&!frozen.has(now-1)&&now<=LAST
   for(const row of data.rows)if(row.kind==="set"&&row.day<=end&&(end<0||row.day>=0))bestSet=Math.max(bestSet,row.reps)
-  return {bestSet,progress,totals,done,ice,frozen,rolls,streak,best,total,hits,peak,available,canFreeze}
+  const warmup=Math.max(...range(4,FIRST).map(n=>totals[n]||0))
+  return {warmup,bestSet,progress,totals,done,ice,frozen,rolls,streak,best,total,hits,peak,available,canFreeze}
 }

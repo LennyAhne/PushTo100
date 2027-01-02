@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react"
 import {Camera,UserRound} from "lucide-react"
+import {Achievements,type ProfileStats} from "./History"
 import {KEY} from "../lib/device"
 import type {summarize} from "../lib/challenge"
 import type {useLeague} from "./League"
@@ -20,7 +21,17 @@ async function thumbnail(file:File){
 }
 export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stats:ReturnType<typeof summarize>}){
   const {board,logged,busy,note,sync}=league
-  const name=board?.players.find(p=>p.pid===board.pid)?.name
+  const me=board?.players.find(p=>p.pid===board.pid)
+  const name=me?.name
+  const shared=me?.photo
+  const image=useRef<HTMLImageElement>(null)
+  function share(){
+    if(!image.current?.naturalWidth)return
+    const canvas=document.createElement("canvas")
+    canvas.width=canvas.height=96
+    canvas.getContext("2d")!.drawImage(image.current,0,0,96,96)
+    void sync("portrait",{photo:canvas.toDataURL("image/jpeg",.7)})
+  }
   const [photo,show]=useState(()=>{try{return localStorage.getItem(photoKey)||""}catch{return ""}})
   const [error,warn]=useState(""),[loading,load]=useState(false)
   const picker=useRef<HTMLInputElement>(null)
@@ -42,7 +53,7 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
     <article className="glass league-card personal">
       <div className="identity">
         <button className="portrait" disabled={loading} aria-label="Profilbild auswählen" onClick={()=>picker.current?.click()}>
-          {photo?<img src={photo} alt=""/>:name?name[0].toUpperCase():<UserRound size={32}/>}<Camera size={24}/>
+          {photo?<img ref={image} src={photo} alt=""/>:name?name[0].toUpperCase():<UserRound size={32}/>}<Camera size={24}/>
         </button>
         <input hidden ref={picker} type="file" accept="image/*" onChange={e=>{
           const file=e.target.files?.[0]
@@ -55,8 +66,15 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
           {locked&&<small>Änderung möglich ab {new Date(until).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} Uhr</small>}
         </div>
       </div>
-      <p>Tippe auf das Bild, um ein Foto zu wählen. Es bleibt auf diesem Gerät.</p>
-      {photo&&<button disabled={loading} onClick={()=>changePhoto()}>Foto entfernen</button>}
+      <p>Tippe auf das Bild, um ein privates Foto auf diesem Gerät zu wählen.</p>
+      {name&&photo&&<button disabled={busy||loading} onClick={share}>{shared?"Ligabild durch dieses Foto ersetzen":"Foto für die Liga freigeben"}</button>}
+      {shared&&<div className="shared-photo">
+        <img src={shared} alt="Aktuelles Ligabild"/>
+        <div><small>Für alle Ligamitglieder sichtbar</small>
+          <button disabled={busy} onClick={()=>sync("portrait",{photo:""})}>Freigabe aufheben</button>
+        </div>
+      </div>}
+      {photo&&<button disabled={loading} onClick={()=>changePhoto()}>Lokales Foto entfernen</button>}
       {error&&<p role="alert">{error}</p>}
       {editing&&!locked&&<form onSubmit={e=>{
         e.preventDefault()
@@ -70,10 +88,35 @@ export function Profile({league,stats}:{league:ReturnType<typeof useLeague>,stat
         <button type="button" onClick={()=>edit(false)}>Abbrechen</button>
       </form>}
       {logged&&<p role="status">{note||(!board?"Profil wird geladen …":"")}</p>}
+      <Numbers stats={stats}/>
+    </article>
+  </section>
+}
+
+function Numbers({stats}:{stats:ProfileStats}){
+  return (
       <div className="stat-trio">
         {[[stats.total,"Liegestütze"],[stats.hits,"Tagesziele"],[stats.streak,"Streak"],[stats.best,"Bester Streak"],[stats.peak,"Tagesrekord"],[stats.bestSet,"Bester Satz"]].map(([value,label])=>
           <div key={label}><strong>{value.toLocaleString("de-DE")}</strong><small>{label}</small></div>)}
       </div>
-    </article>
+  )
+}
+
+export function MemberProfile({league,pid,day,dismiss}:{league:ReturnType<typeof useLeague>,pid:string,day:number,dismiss:()=>void}){
+  const {board,busy,sync}=league
+  const p=board?.players.find(player=>player.pid===pid)
+  if(!board||!p)return <p>Dieses Profil ist nicht mehr verfügbar.</p>
+  return <section className="member-card">
+    <div className="identity">
+      <div className="member-avatar">{p.photo?<img alt="" src={p.photo}/>:p.name[0].toUpperCase()}</div>
+      <div><h2>{p.name}</h2><small>{p.days===1?"1 Trainingstag":p.days+" Trainingstage"} · 2027</small></div>
+    </div>
+    {p.stats?<Numbers stats={p.stats}/>:<p>{p.sums[0]} Liegestütze · {p.streak} Tage Streak</p>}
+    <div className="quarters" aria-label="Liegestütze pro Season">{p.sums.slice(1).map((v,i)=>
+      <span key={i}>S{i+1} <b>{v.toLocaleString("de-DE")}</b></span>)}</div>
+    {p.stats&&<Achievements s={p.stats} now={day} compact/>}
+    {board.owner&&board.pid!==p.pid&&<button disabled={busy} className="text-btn" onClick={()=>{
+      if(confirm(p.name+" sperren?")){void sync("toggle",{pid:p.pid});dismiss()}
+    }}>Zugang sperren</button>}
   </section>
 }

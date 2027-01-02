@@ -725,3 +725,22 @@ dialog::backdrop{background:#12274526;backdrop-filter:blur(13px) saturate(118%);
 .watch-picker button[aria-pressed=true]{background:#e2f5ff;border-radius:14px}
 @media(min-width:850px){.my-page{grid-template-columns:minmax(310px,1fr) 2fr;align-items:start}.my-page .league{margin:0}}
 @media(max-width:365px){.stat-trio{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+dialog[open]:has(.member-card){align-items:center}
+dialog .sheet:has(.member-card){width:min(440px,93%);max-height:min(85dvh,820px);border-radius:32px;padding:24px 18px;background:linear-gradient(145deg,#f5fcfffa,#dceefff5)}
+.member-card{display:grid;gap:15px}
+.member-card .identity{justify-content:flex-start;padding-right:40px;gap:12px}
+.member-card h2{padding:0;font-size:1.24rem}
+.member-avatar,.shared-photo img{width:60px;height:60px;border-radius:50%;border:2px solid white;box-shadow:0 4px 14px #20579625}
+.member-avatar{flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#dcfaff,#99c2ff);font-size:1.55rem;font-weight:700;color:#1158bc}
+.member-avatar img{width:100%;height:100%;border-radius:50%}
+.shared-photo,.quarters{display:flex;align-items:center;justify-content:center;gap:10px}
+.quarters{justify-content:space-around;font-size:.8rem;color:#41536a;border-block:1px solid #185daa1a;padding:10px 0}
+.quarters span{display:grid;gap:3px;text-align:center}.quarters b{color:var(--ink);font-size:.95rem}
+.member-card .badge-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.member-card .badge{padding:12px 3px;text-align:center}
+.member-card .medallion{width:42px;margin-bottom:3px}
+.member-card .medallion svg{width:22px}
+.member-card .badge strong{font-size:.86rem}
+.member-card .badge span,.member-card .badge small{font-size:.72rem}
+.member-card .text-btn{color:#b12434}

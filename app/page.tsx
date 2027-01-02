@@ -1,4 +1,4 @@
-import {Profile} from "./Profile"
+import {Profile,MemberProfile} from "./Profile"
 import {League,useLeague} from "./League"
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react"
@@ -17,7 +17,7 @@ import {DicePreview,DieScene} from "./DieScene"
 import {ActivityRing} from "./ActivityRing"
 import {Achievements,Days,getBadges,History} from "./History"
 
-type DialogType="push"|"entry"|"log"|"settings"|"year"|"ice"|"streak"|"roll"|"install"
+type DialogType="member"|"push"|"entry"|"log"|"settings"|"year"|"ice"|"streak"|"roll"|"install"
 type Toast={label:string,id?:string}
 function confetti(){
   const target=document.querySelector("dialog[open]:not([data-closing])")||document.body
@@ -53,6 +53,7 @@ export default function PushTo100(){
     window.addEventListener("hashchange",invite)
     return ()=>window.removeEventListener("hashchange",invite)
   },[])
+  const [memberId,setMemberId]=useState("")
   const league=useLeague(data,ready,restore,tab===2)
   const [selected,selectDay]=useState(n),[input,setInput]=useState("10")
   const [toast,setToast]=useState<Toast|null>(null)
@@ -153,7 +154,7 @@ export default function PushTo100(){
     a.download="PushTo100-2027.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }
   const quick=target<25?[1,5,target]:[5,10,target]
-  const labels={push:"Mitteilungen",entry:"Satz eintragen",log:"Tagesverlauf",settings:"Einstellungen",year:"Jahresziel",ice:"Dein Freeze",streak:"Dein Streak",roll:"Wochenwurf",install:"Zum Home-Bildschirm"}
+  const labels={member:"Spielerprofil",push:"Mitteilungen",entry:"Satz eintragen",log:"Tagesverlauf",settings:"Einstellungen",year:"Jahresziel",ice:"Dein Freeze",streak:"Dein Streak",roll:"Wochenwurf",install:"Zum Home-Bildschirm"}
   return <div className={'app'+(reduced?' reduced':'')} onClickCapture={e=>{capture(e);if(panel?.closing)e.stopPropagation()}} onPointerMove={e=>{
     if(reduced||e.pointerType!=="mouse")return
     const card=(e.target as Element).closest<HTMLElement>(".glass")
@@ -217,7 +218,7 @@ export default function PushTo100(){
           </div>
         </div>}
         {tab===1&&<History now={n} s={s} onSelect={openLog}/>}
-        {tab===2&&<League {...league} day={now}/>}
+        {tab===2&&<League {...league} day={now} openProfile={pid=>{setMemberId(pid);show("member")}}/>}
         {tab===3&&<div className="my-page"><Profile league={league} stats={s}/><Achievements now={n} s={s}/></div>}
       </main>
     </div>
@@ -225,6 +226,7 @@ export default function PushTo100(){
     </div>
     {toast&&<div className="toast" role="status"><Check size={18}/><span>{toast.label}</span>{toast.id&&<button onClick={()=>remove(toast.id!)}>Rückgängig</button>}</div>}
     {panel&&modal&&<Modal panel={panel} onClosed={finishClose} game={modal==="roll"} onDismiss={dismiss} label={labels[modal]}>
+      {modal==="member"&&<MemberProfile league={league} pid={memberId} day={now} dismiss={dismiss}/>}
       {modal==="entry"&&<form onSubmit={e=>{e.preventDefault();add(Number(input),selected)}}>
         <h2>Satz eintragen</h2>
         <p>{dateLong(selected)} · {selected>=1?"Bester Satz · ":""}{selectedCount} von {selectedGoal}</p>
