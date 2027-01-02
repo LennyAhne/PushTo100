@@ -1,3 +1,4 @@
+import {Profile} from "./Profile"
 import {League,useLeague} from "./League"
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react"
@@ -43,7 +44,7 @@ function Switch({label,enabled,onChange}:{label:string,enabled:boolean,onChange:
 export default function PushTo100(){
   const {data,ready,now:raw,commit,sync,notice,preference,previous,restore}=useTraining()
   const offline=useOffline()
-  const {motion,vibrate:vibration,tilt}=data.preferences
+  const {motion,vibrate:vibration}=data.preferences
   const reduced=!motion
   const now=raw??FIRST,n=clampDay(now),warmup=now<0,over=now>LAST,idx=week(n)
   const [tab,setTab]=useState(location.hash.startsWith("#liga")?2:0)
@@ -56,19 +57,19 @@ export default function PushTo100(){
   const [selected,selectDay]=useState(n),[input,setInput]=useState("10")
   const [toast,setToast]=useState<Toast|null>(null)
   const [rolling,setRolling]=useState(false),[result,setResult]=useState(0)
-  const [tiltNote,setTiltNote]=useState("")
+
   const {panel,capture,show:present,dismiss:closePanel,reset}=usePresentation<DialogType>(reduced)
   const modal=panel?.id??null
   const arrival=usePageArrival(tab,reduced)
   const scrollView=useElasticScroll(tab,reduced||modal!==null)
   const toastTimer=useRef(0)
   const [nonce,setNonce]=useState(0)
-  const s=summarize(data,now),count=s.totals[n]||0,target=goal(data.plan,n)
+  const s=summarize(data,now),count=s.progress[n]||0,target=goal(data.plan,n)
   const push=usePush(ready,now,s)
   const finished=count>=target,hasIce=s.frozen.has(n),finalWeek=idx===51
   const rolled=s.rolls.has(idx),increment=(data.plan[idx+1]||target)-target
   const needsRoll=ready&&!warmup&&!finalWeek&&!rolled
-  const selectedGoal=goal(data.plan,selected),selectedCount=s.totals[selected]||0
+  const selectedGoal=goal(data.plan,selected),selectedCount=s.progress[selected]||0
   const selectedSets=data.rows.filter(r=>r.day===selected&&r.kind==="set").sort((a,b)=>a.created-b.created)
   const manual=s.ice.has(n)
   useEffect(()=>()=>{clearTimeout(toastTimer.current)},[])
@@ -95,7 +96,7 @@ export default function PushTo100(){
   function entry(day:number){
     if(needsRoll&&week(day)===idx&&day>=0){roll();return}
     selectDay(day)
-    const left=goal(data.plan,day)-(s.totals[day]||0)
+    const left=goal(data.plan,day)-(day<1?s.totals[day]||0:0)
     setInput(String(left>0?left:10))
     show("entry")
   }
@@ -105,8 +106,8 @@ export default function PushTo100(){
     if(now!==today()){dismiss();void sync();showToast("Der Tag hat gewechselt. Bitte aktualisieren.");return}
     const row=makeEntry("set",day,reps)
     const action={type:"add" as const,row}
-    const reached=(s.totals[day]||0)+reps>=goal(data.plan,day)&&!s.done.has(day)
     const next=summarize(update(data,action),now),before=getBadges(s,now)
+    const reached=next.done.has(day)&&!s.done.has(day)
     const unlocked=getBadges(next,now).find((b,i)=>b.v>=b.goal&&before[i].v<b.goal)
     commit(action)
     dismiss()
@@ -151,23 +152,7 @@ export default function PushTo100(){
     a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv.join("\r\n")],{type:"text/csv;charset=utf-8;"}))
     a.download="PushTo100-2027.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }
-  async function toggleTilt(){
-    setTiltNote("")
-    if(tilt){preference("tilt",false);return}
-    const sensor=window.DeviceOrientationEvent as (typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>})|undefined
-    if(!sensor||!navigator.maxTouchPoints){
-      setTiltNote("Dieses Gerät meldet keine Neigung. Beim Ziehen folgt das Licht deiner Bewegung.")
-      return
-    }
-    try{
-      if(sensor.requestPermission&&await sensor.requestPermission()!=="granted"){
-        setTiltNote("Neigung wurde nicht freigegeben. Die Spiegelung beim Ziehen bleibt aktiv.")
-        return
-      }
-      preference("tilt",true)
-    }catch{setTiltNote("Der Browser konnte die Neigung nicht freigeben. Du kannst die Auswahl weiterhin ziehen.")}
-  }
-  const quick=target<25?[1,5,10]:[5,10,20]
+  const quick=target<25?[1,5,target]:[5,10,target]
   const labels={push:"Mitteilungen",entry:"Satz eintragen",log:"Tagesverlauf",settings:"Einstellungen",year:"Jahresziel",ice:"Dein Freeze",streak:"Dein Streak",roll:"Wochenwurf",install:"Zum Home-Bildschirm"}
   return <div className={'app'+(reduced?' reduced':'')} onClickCapture={e=>{capture(e);if(panel?.closing)e.stopPropagation()}} onPointerMove={e=>{
     if(reduced||e.pointerType!=="mouse")return
@@ -182,7 +167,7 @@ export default function PushTo100(){
     <div className="shell">
       <header className="top">
         <button className="brand" aria-label="PushTo100 – Heute" onClick={e=>changeTab(0,e.currentTarget)}><img alt="" src="./favicon.svg"/><span>PushTo<span>100</span></span></button>
-        <GlassDock active={tab} select={changeTab} reduced={reduced} tilt={tilt}/>
+        <GlassDock active={tab} select={changeTab} reduced={reduced}/>
         <button className="icon-btn glass settings" aria-label="Einstellungen" onClick={()=>show("settings")}><Settings size={23}/></button>
       </header>
       <main ref={arrival.main}>
@@ -201,7 +186,7 @@ export default function PushTo100(){
               <p>Würfle vor deinem ersten Satz das Ziel für nächste Woche aus.</p>
               <button className="primary purple" onClick={roll}><Dices size={22}/>Wochenwurf starten</button>
             </div>:<><div className="quick">
-              {quick.map(v=><button key={v} disabled={!ready} onClick={()=>add(v)} aria-label={repsText(v)+" hinzufügen"}>+{v}</button>)}
+              {quick.map(v=><button key={v} disabled={!ready} onClick={()=>add(v)} aria-label={"Satz mit "+repsText(v)+" eintragen"}>{v}×</button>)}
             </div>
             <button className="primary" disabled={!ready} onClick={()=>entry(n)}><Plus strokeWidth={2.5} size={22}/>Satz eintragen</button></>}
           </section>
@@ -233,7 +218,7 @@ export default function PushTo100(){
         </div>}
         {tab===1&&<History now={n} s={s} onSelect={openLog}/>}
         {tab===2&&<League {...league} day={now}/>}
-        {tab===3&&<Achievements now={n} s={s}/>}
+        {tab===3&&<div className="my-page"><Profile league={league} stats={s}/><Achievements now={n} s={s}/></div>}
       </main>
     </div>
     </div>
@@ -242,7 +227,7 @@ export default function PushTo100(){
     {panel&&modal&&<Modal panel={panel} onClosed={finishClose} game={modal==="roll"} onDismiss={dismiss} label={labels[modal]}>
       {modal==="entry"&&<form onSubmit={e=>{e.preventDefault();add(Number(input),selected)}}>
         <h2>Satz eintragen</h2>
-        <p>{dateLong(selected)} · {selectedCount} von {selectedGoal}</p>
+        <p>{dateLong(selected)} · {selected>=1?"Bester Satz · ":""}{selectedCount} von {selectedGoal}</p>
         <div className="number-entry">
           <button type="button" className="icon-btn" disabled={Number(input)<=1} aria-label="Eine weniger" onClick={()=>setInput(String(Number(input)-1))}><Minus/></button>
           <label><input type="text" inputMode="numeric" value={input} aria-label="Anzahl Liegestütze" onFocus={e=>e.target.select()} autoComplete="off" maxLength={3} onChange={e=>setInput(e.target.value.replace(/\D/g,""))}/>Liegestütze</label>
@@ -252,7 +237,7 @@ export default function PushTo100(){
         {!!selectedSets.length&&<button type="button" className="text-btn" onClick={()=>openLog(selected)}>Alle Sätze ansehen ({selectedSets.length})</button>}
       </form>}
       {modal==="log"&&<>
-        <h2>{format(selected)}</h2><p>{selectedCount} von {selectedGoal} Liegestützen {s.done.has(selected)?"· Geschafft!":s.frozen.has(selected)?"· Freeze":""}</p>
+        <h2>{format(selected)}</h2><p>{selected>=1?"Bester Satz · ":""}{selectedCount} von {selectedGoal} Liegestützen {s.done.has(selected)?"· Geschafft!":s.frozen.has(selected)?"· Freeze":""}</p>
         <div className="inset">
           {selectedSets.length?selectedSets.map((r,j)=><div className="list-row" key={r.id}>
             <span>Satz {j+1}</span><b>{r.reps}</b><button className="icon-btn small" aria-label={"Satz "+(j+1)+" löschen"} onClick={()=>remove(r.id)}><Trash2 size={17}/></button>
@@ -265,16 +250,15 @@ export default function PushTo100(){
         <h2>Einstellungen</h2>
         <div className="inset">
           <Switch label="Animationen" enabled={!reduced} onChange={()=>{preference("motion",reduced)}}/>
-          <Switch label="Licht bei Neigung" enabled={tilt} onChange={toggleTilt}/>
+
           <Switch label="Vibration" enabled={vibration} onChange={()=>{preference("vibrate",!vibration);if(!vibration)navigator.vibrate?.(16)}}/>
         </div>
-        <p className="tilt-info" role="status">{tiltNote||(tilt&&reduced?"Aktiviere Animationen für bewegte Lichtreflexe.":tilt?"Neige dein Gerät für Lichtreflexe am Glasrand. Die Neigung wird nur auf deinem Gerät verarbeitet.":"Halte die Auswahl gedrückt und ziehe sie nach links oder rechts. Du kannst den Finger dabei weit über die Leiste bewegen. Beim Loslassen öffnet sich der markierte Tab.")}</p>
         <div className="inset">
           <button className="list-row" disabled={!ready} onClick={()=>show("push")}><Bell/>Mitteilungen<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("install")}><Smartphone/>Zum Home-Bildschirm<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("year")}><Info/>So läuft die Challenge<ChevronRight/></button>
           <button className="list-row" onClick={()=>show("ice")}><Snowflake/>Streak-Schutz<ChevronRight/></button>
-          <BackupButton data={data} ready={ready} preferences={{motion:!reduced,vibrate:vibration,tilt}}/>
+          <BackupButton data={data} ready={ready} preferences={{motion:!reduced,vibrate:vibration,tilt:false}}/>
           <Restore ready={ready} restore={restore} previous={previous}/>
           <button className="list-row" onClick={exportFile} disabled={!ready}><Download/>Trainingsdaten als CSV</button>
         </div>
@@ -327,7 +311,7 @@ export default function PushTo100(){
         <h2>Von 10 auf 100</h2>
         <p>Deine Liegestütz-Challenge 2027</p>
         <div className="inset rules">
-          <div><Target/><p><b>1. Januar · 10 pro Tag</b>Teile dein Tagesziel in beliebig viele Sätze auf. Das Warm-up im Dezember zählt separat.</p></div>
+          <div><Target/><p><b>1. Januar · 10 pro Tag</b>Du musst dein Tagesziel in einem einzigen Satz schaffen. Weitere Sätze zählen zur Gesamtzahl. Das Warm-up im Dezember zählt separat.</p></div>
           <div><Dices/><p><b>Freitags ist Würfeltag</b>Vor deinem ersten Satz der Woche würfelst du die Steigerung für die nächste Woche aus. Du bekommst +1, +2 oder +3. Der Wurf bleibt fest, auch beim erneuten Ansehen. Wenn du eine Woche auslässt, läuft der Plan weiter.</p></div>
           <div><Flag/><p><b>24. bis 31. Dezember · 100 pro Tag</b>Die letzte Trainingswoche hat acht Tage. Der Balken zeigt dein aktuelles Tagesziel auf dem Weg zur 100.</p></div>
         </div>

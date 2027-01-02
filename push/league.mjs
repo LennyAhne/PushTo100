@@ -33,6 +33,7 @@ export class LeagueStore{
   constructor(ctx){
     this.sql=ctx.storage.sql
     this.sql.exec("CREATE TABLE IF NOT EXISTS players(uid TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, snapshot TEXT, rev INTEGER DEFAULT 0, active INTEGER DEFAULT 1, pid TEXT UNIQUE)")
+    this.sql.exec("CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, nextRename INTEGER DEFAULT 0, watchlist TEXT DEFAULT '[]')")
     this.sql.exec("CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, expires INTEGER)")
   }
   async fetch(req){
@@ -53,6 +54,27 @@ export class LeagueStore{
     }
     if(!me)return fail("Zum Beitreten Einladung und Benutzernamen eingeben.",403)
     if(!me.active)return fail("Zugang gesperrt.",403)
+    const profile=query("SELECT nextRename,watchlist FROM profiles WHERE uid=?",uid)[0]||{nextRename:0,watchlist:"[]"}
+    if(b.action==="rename"){
+      const name=typeof b.name==="string"?b.name.trim():""
+      if(!/^[a-zA-Z0-9_.-]{2,20}$/.test(name))return fail("Wähle 2–20 Zeichen aus A–Z, a–z, 0–9, Punkt, Unter- und Bindestrich.")
+      if(name!==me.name){
+        const now=Date.now()
+        if(now<profile.nextRename)return fail("Du kannst deinen Namen nur alle 14 Tage ändern.",409)
+        if(query("SELECT 1 FROM players WHERE name=? AND uid<>?",name,uid).length)return fail("Name schon vergeben.",409)
+        profile.nextRename=now+14*86400000
+        query("UPDATE players SET name=? WHERE uid=?",name,uid)
+        query("INSERT INTO profiles(uid,nextRename) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET nextRename=excluded.nextRename",uid,profile.nextRename)
+      }
+    }
+    if(b.action==="watch"){
+      if(typeof b.pid!=="string"||typeof b.include!=="boolean"||b.pid===me.pid||!query("SELECT 1 FROM players WHERE pid=? AND active=1",b.pid).length)return fail("Mitglied nicht verfügbar.")
+      const ids=new Set(JSON.parse(profile.watchlist))
+      if(b.include)ids.add(b.pid)
+      else ids.delete(b.pid)
+      profile.watchlist=JSON.stringify([...ids])
+      query("INSERT INTO profiles(uid,watchlist) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET watchlist=excluded.watchlist",uid,profile.watchlist)
+    }
     if(["invite","revoke","toggle"].includes(b.action)){
       if(!owner)return fail("Nur für die Ligaleitung.",403)
       if(b.action==="invite")query("INSERT INTO invites VALUES(?,?)",crypto.randomUUID(),Date.now()+604800000)
@@ -71,7 +93,7 @@ export class LeagueStore{
       }
     }
     const players=query("SELECT * FROM players WHERE active=1").map(p=>({name:p.name,pid:p.pid,...score(JSON.parse(p.snapshot)||{rows:[],plan:[10]},day)}))
-    return result({pid:me.pid,rev:me.rev,data:JSON.parse(me.snapshot),players,owner,
+    return result({nextRename:profile.nextRename,watchlist:JSON.parse(profile.watchlist),pid:me.pid,rev:me.rev,data:JSON.parse(me.snapshot),players,owner,
       invites:owner?query("SELECT code FROM invites WHERE expires>? ORDER BY expires DESC",Date.now()):[],
       blocked:owner?query("SELECT pid,name FROM players WHERE active=0"):[]})
   }

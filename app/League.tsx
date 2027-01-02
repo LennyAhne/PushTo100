@@ -8,7 +8,7 @@ import {invitationCode} from "../lib/invitation"
 import {LeagueAuthError,registerOrSignIn} from "../lib/league-auth"
 
 type Player={name:string,pid:string,sums:number[],days:number,streak:number}
-type Board={players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
+type Board={watchlist?:string[],nextRename?:number,players:Player[],pid:string,owner:boolean,rev:number,data:Snapshot|null,invites:{code:string}[],blocked:Player[]}
 const endpoint=pushHost+"/league"
 const storage=()=>localStorage
 const user=()=>storage().getItem("league-user")
@@ -73,6 +73,7 @@ export function useLeague(data:Snapshot,ready:boolean,restore:(s:Snapshot)=>void
       const sent=live.current
       const result:Board=await post(endpoint,{action,...args,rev:base?.rev??0,data:action==="sync"?sent:undefined},session.current.token)
       if(KEY!==localKey+":"+user())return
+      if(action==="rename"&&result.nextRename===undefined)throw Error("Namensänderungen sind auf dem Server noch nicht verfügbar.")
       set(result)
       if(action!=="sync"||!result.data)return
       const next=sameSnapshot(result.data,sent)?live.current:mergeLeagueSnapshot(base?.data||null,live.current,result.data)
@@ -121,7 +122,20 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
   const [metric,metricSet]=useState(0),[detail,select]=useState(""),[copied,copy]=useState("")
   const list=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>())
   const points=(p:Player)=>metric===1?p.days:metric===2?p.streak:p.sums[period]
-  const players=[...board?.players||[]].sort((a,b)=>points(b)-points(a)||a.name.localeCompare(b.name))
+  const [watchOnly,filter]=useState(()=>{try{return storage().getItem(KEY+":filter")==="watch"}catch{return false}})
+  const [editing,edit]=useState(false),[search,find]=useState("")
+  const [local,setLocal]=useState<string[]>(()=>{try{return JSON.parse(storage().getItem(KEY+":watch")||"[]")}catch{return []}})
+  const ids=board?.watchlist??local
+  const others=board?.players.filter(p=>p.pid!==board.pid)||[]
+  const count=others.filter(p=>ids.includes(p.pid)).length
+  function changeWatch(pid:string){
+    const include=!ids.includes(pid)
+    if(board?.watchlist)return void sync("watch",{pid,include})
+    const next=include?[...ids,pid]:ids.filter(x=>x!==pid)
+    setLocal(next)
+    try{storage().setItem(KEY+":watch",JSON.stringify(next))}catch{}
+  }
+  const players=(board?.players||[]).filter(p=>!watchOnly||p.pid===board?.pid||ids.includes(p.pid)).sort((a,b)=>points(b)-points(a)||a.name.localeCompare(b.name))
   const ranks=players.map(p=>players.findIndex(q=>points(q)===points(p))+1)
   const me=players.findIndex(p=>p.pid===board?.pid)
   useLayoutEffect(()=>{
@@ -144,6 +158,22 @@ export function League({board,note,busy,logged,sync,enter,logout,day}:ReturnType
         <button value="reset" formNoValidate disabled={busy}>Passwort vergessen?</button>
         <p>Privater Einladungslink statt Bestätigungsmail. Dein Konto synchronisiert Training und Einstellungen. Mitglieder sehen deinen Namen, deine Summen, Trainingstage und deinen Streak.</p>
       </form>:board&&<>
+        <div className="segments" data-index={Number(watchOnly)}>
+          {["Alle","Watchlist"].map((label,i)=><button key={label} aria-pressed={watchOnly===!!i} onClick={()=>{
+            filter(!!i);edit(false);select("")
+            try{storage().setItem(KEY+":filter",i?"watch":"all")}catch{}
+          }}>{label}</button>)}
+        </div>
+        {watchOnly&&<>
+          <button className="watch-edit" aria-expanded={editing} onClick={()=>{edit(!editing);find("")}}>{editing?"Fertig":count?"Watchlist bearbeiten · "+count:"Mitspieler auswählen"}</button>
+          {editing?<div className="watch-picker">
+            <input type="search" aria-label="Mitspieler suchen" placeholder="Mitspieler suchen" value={search} onChange={e=>find(e.target.value)}/>
+            {others.filter(p=>p.name.toLowerCase().includes(search.trim().toLowerCase())).map(p=>
+              <button key={p.pid} disabled={busy} aria-pressed={ids.includes(p.pid)} onClick={()=>changeWatch(p.pid)}>{p.name}<span>{ids.includes(p.pid)?"✓ Dabei":"+ Hinzufügen"}</span></button>)}
+            {!others.length&&<p>Noch keine weiteren Mitglieder.</p>}
+            <p>Nur du siehst deine Auswahl{board.watchlist?"":" auf diesem Gerät"}. In der gesamten Liga bleibst du sichtbar.</p>
+          </div>:!count&&<p>Wähle Freunde aus, um eure Platzierungen zu vergleichen.</p>}
+        </>}
         <div className="league-head"><button aria-label="Vorherige Wertung" onClick={()=>periodSet((period+4)%5)}><ChevronLeft/></button><b>{["Jahr 2027","Season 1 · Jan–Mär","Season 2 · Apr–Jun","Season 3 · Jul–Sep","Season 4 · Okt–Dez"][period]}</b><button aria-label="Nächste Wertung" onClick={()=>periodSet((period+1)%5)}><ChevronRight/></button></div>
         {day<0&&<p>Warm-up bis 31.12. · Das Ranking startet am 1. Januar.</p>}
         <div className="segments three" data-index={metric}>{["Liegestütze","Tage 2027","Streak"].map((x,i)=><button key={x} aria-pressed={metric===i} onClick={()=>metricSet(i)}>{x}</button>)}</div>

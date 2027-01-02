@@ -7,9 +7,9 @@ import {mountReflections} from "./reflections"
 
 export const tabs=[{name:"Heute",Icon:Target},{name:"Verlauf",Icon:ChartNoAxesColumn},{name:"Ranking",Icon:Medal},{name:"Erfolge",Icon:Trophy}]
 type Press={id:number,left:number,top:number,step:number,down:number,time:number,dragging:boolean}
-type Props={active:number,select:(i:number,source:HTMLElement,dragged?:boolean)=>void,reduced:boolean,tilt:boolean}
+type Props={active:number,select:(i:number,source:HTMLElement,dragged?:boolean)=>void,reduced:boolean}
 
-export default function GlassDock({active,select,reduced,tilt}:Props){
+export default function GlassDock({active,select,reduced}:Props){
   const bar=useRef<HTMLElement>(null),slider=useRef<HTMLSpanElement>(null),press=useRef<Press|null>(null)
   const glass=useRef<ReturnType<typeof mountReflections>|null>(null)
   const motion=useRef({position:active,speed:0,target:active,animation:null as Animation|null})
@@ -67,7 +67,7 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
   }
   useEffect(()=>{
     const dock=bar.current!
-    glass.current=mountReflections(dock,tilt,reduced)
+    glass.current=mountReflections(dock,reduced)
     const reset=()=>{
       stop()
       release()
@@ -89,10 +89,10 @@ export default function GlassDock({active,select,reduced,tilt}:Props){
       glass.current?.destroy()
       glass.current=null
     }
-  },[tilt,reduced,paint,stop])
+  },[reduced,paint,stop])
   useLayoutEffect(()=>{
     if(!press.current)settle(active)
-  },[active,settle,tilt])
+  },[active,settle])
   function preview(e:PointerEvent<HTMLElement>,p:Press){
     const node=e.currentTarget
     const {position,slot}=dockTarget(e.clientX,p.left,p.step,tabs.length)

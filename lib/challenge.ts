@@ -36,21 +36,26 @@ export function update(s:Data, m:Mutation):Data {
 }
 export function summarize(data:Data,now:number) {
   const end=clampDay(now)
+  const progress:Record<number,number>={}
   const totals:Record<number,number>={}, ice=new Set<number>(), rolls=new Set<number>()
   for(const row of data.rows){
-    if(row.kind==="set")totals[row.day]=(totals[row.day]||0)+row.reps
+    if(row.kind==="set"){
+      totals[row.day]=(totals[row.day]||0)+row.reps
+      // Preserve days completed before the single-set rule on 2 Jan 2027.
+      progress[row.day]=row.day<1?totals[row.day]:Math.max(progress[row.day]||0,row.reps)
+    }
     if(row.kind==="ice")ice.add(row.day)
     if(row.kind==="roll")rolls.add(week(row.day))
   }
   const done=new Set<number>(), frozen=new Set<number>(), spent=new Set<number>()
-  let streak=0, best=0, total=0, hits=0, peak=0
+  let streak=0, best=0, total=0, hits=0, peak=0, bestSet=0
   for(let day=FIRST;day<=end;day++){
     // The four practice days never affect the challenge.
     if(day===0){streak=0;best=0;total=0;hits=0;peak=0;spent.clear()}
     const reps=totals[day]||0, id=week(day)
     total+=reps
     peak=Math.max(peak,reps)
-    if(reps>=goal(data.plan,day)){
+    if(progress[day]>=goal(data.plan,day)){
       done.add(day); hits++; streak++; best=Math.max(best,streak)
     }else if(day<now || ice.has(day)){
       if(streak>0 && !spent.has(id) && !frozen.has(day-1)){
@@ -60,5 +65,6 @@ export function summarize(data:Data,now:number) {
   }
   const available=!spent.has(week(end))
   const canFreeze=available&&streak>0&&!done.has(now)&&!frozen.has(now-1)&&now<=LAST
-  return {totals,done,ice,frozen,rolls,streak,best,total,hits,peak,available,canFreeze}
+  for(const row of data.rows)if(row.kind==="set"&&row.day<=end&&(end<0||row.day>=0))bestSet=Math.max(bestSet,row.reps)
+  return {bestSet,progress,totals,done,ice,frozen,rolls,streak,best,total,hits,peak,available,canFreeze}
 }

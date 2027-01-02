@@ -66,7 +66,7 @@ export function ActivityRing({count,target,frozen,onClick,reduced}:{count:number
     <span className="readout">
       <span className="symbol" key={count}>{finished?<Check strokeWidth={3.5}/>:frozen?<Snowflake/>:<PushUp/>}</span>
       <span className={'amount'+(count>99||target===100?" compact":"")+(count>999?" tiny":"")}><strong>{num.toLocaleString("de-DE")}</strong><span className="slash">/</span><span>{target}</span></span>
-      <span className="unit">{finished?"Ziel erreicht!":frozen?"Eingefroren":"Liegestütze"}</span>
+      <span className="unit">{finished?"Ziel erreicht!":frozen?"Eingefroren":"Bester Satz"}</span>
     </span>
   </button>
 }

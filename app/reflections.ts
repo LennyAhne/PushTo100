@@ -1,4 +1,4 @@
-import {clamp,reflectedTone,rimPoint,screenGravity} from "@/lib/dock"
+import {clamp,reflectedTone,rimPoint} from "@/lib/dock"
 
 // Safari does not need SVG filters on backdrop-filter for this effect.
 // Repaint a narrow strip from the app's own visible layout, then sample it along
@@ -106,7 +106,7 @@ function paintTree(ctx:CanvasRenderingContext2D,node:HTMLElement,origin:Box,icon
   }
 }
 
-export function mountReflections(nav:HTMLElement,tilt:boolean,reduced:boolean){
+export function mountReflections(nav:HTMLElement,reduced:boolean){
   const port=nav.closest<HTMLElement>(".scrollport")!
   const main=port.querySelector("main")!
   const app=port.parentElement!
@@ -118,7 +118,7 @@ export function mountReflections(nav:HTMLElement,tilt:boolean,reduced:boolean){
   const strip=surface(),ctx=ctx2d(strip),wallpaper=new Image()
   let rim:ReturnType<typeof bevel>,inner:ReturnType<typeof bevel>
   let scene:ImageData,labels:ImageData,dirty=true,resize=true,disposed=false
-  let frame=0,until=0,lightX=0,lightY=0,gx=0,gy=0,px=0,py=0,down=false
+  let frame=0,until=0,lightX=0,lightY=0,px=0,py=0,down=false
   let lastTop=Infinity,lastLeft=Infinity,previousTab="",canRead=true
   function request(duration=0){
     if(disposed||document.hidden)return
@@ -183,18 +183,13 @@ export function mountReflections(nav:HTMLElement,tilt:boolean,reduced:boolean){
       dirty=false;lastTop=rect.top;lastLeft=rect.left;previousTab=selected
     }
     const held=nav.hasAttribute("data-held")
-    const tx=clamp(gx+(down?px*.71:0),-1.3,1.3),ty=clamp(gy+(down?py*.8:0),-1.2,1.2)
+    const tx=clamp((down?px*.71:0),-1.3,1.3),ty=clamp((down?py*.8:0),-1.2,1.2)
     lightX+=(tx-lightX)*.27;lightY+=(ty-lightY)*.27
     const box=lens.getBoundingClientRect()
     const x=box.left-rect.left,y=box.top-rect.top
     if(canRead){
       rim(scene,pad,pad,1,1,lightX,lightY,held?.84:.68)
       inner(labels,pad+x,pad+y,box.width/lens.clientWidth,box.height/lens.clientHeight,lightX,lightY,held?.95:.76)
-    }
-    if(tilt&&!reduced){
-      app.style.setProperty("--edge-angle",(130+gx*58+gy*36)+"deg")
-      app.style.setProperty("--glint-x",gx*11+"px")
-      app.style.setProperty("--glint-y",gy*11+"px")
     }
     nav.style.setProperty("--light-x",(50+lightX*37)+"%")
     nav.style.setProperty("--light-y",(36+lightY*42)+"%")
@@ -204,17 +199,6 @@ export function mountReflections(nav:HTMLElement,tilt:boolean,reduced:boolean){
   function point(x:number,y:number,active:boolean){
     px=x;py=y;down=active&&!reduced
     request(reduced?0:610)
-  }
-  let base:number[]|undefined
-  function rotate(e:DeviceOrientationEvent){
-    if(e.beta===null||e.gamma===null||document.hidden)return
-    const {beta,gamma}=e
-    const gravity=screenGravity(beta,gamma,screen.orientation?.angle||0)
-    if(!base)base=gravity
-    const x=clamp((gravity[0]-base[0])*3.6,-1,1)
-    const y=clamp(((gravity[1]-base[1])-(gravity[2]-base[2]))*1.65,-1,1)
-    if(Math.abs(x-gx)+Math.abs(y-gy)<.028)return
-    gx=x;gy=y;request()
   }
   function onArrival(){invalidate()}
   const cleanup=new AbortController(),options={signal:cleanup.signal,passive:true}
@@ -237,8 +221,7 @@ export function mountReflections(nav:HTMLElement,tilt:boolean,reduced:boolean){
   main.addEventListener("transitionend",invalidate,options)
   window.addEventListener("resize",rebuild,options)
   document.addEventListener("visibilitychange",invalidate,options)
-  if(tilt&&!reduced)window.addEventListener("deviceorientation",rotate,options)
-  window.addEventListener("orientationchange",()=>{base=undefined;gx=0;gy=0;rebuild()},options)
+  window.addEventListener("orientationchange",rebuild,options)
   request()
   return {point,destroy(){
     disposed=true;cancelAnimationFrame(frame);cleanup.abort()
