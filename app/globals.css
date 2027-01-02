@@ -808,3 +808,25 @@ dialog.unlock[open]{align-items:center;overscroll-behavior:contain}
 .unlock:not(.still) .medal-core:after{animation:glow-sweep 1.45s .55s both;background:linear-gradient(109deg,transparent 36%,#ffffff9c 49%,transparent 62%);background-size:380% 100%}
 @keyframes glow-sweep{from{background-position:100% 0}to{background-position:0 0}}
 @media(max-width:365px){.league .player{font-size:.84rem;grid-template-columns:20px 30px minmax(0,1fr) auto;gap:4px}.league .player .rank-avatar{width:30px;height:30px}.podium strong{font-size:1.04rem}}
+
+dialog .sheet .dismiss,dialog .unlock-close{
+ background:transparent;border:0;box-shadow:none;outline:none;
+ -webkit-tap-highlight-color:transparent;width:44px;height:44px;
+}
+dialog .sheet .dismiss{top:15px;right:15px}
+dialog .dismiss:focus-visible svg,dialog .unlock-close:focus-visible svg{stroke-width:3}
+.badge.won{
+ color:white;isolation:isolate;position:relative;overflow:hidden;
+ background:linear-gradient(155deg,#1d3556,#071326 75%);
+ border-color:#ffffff60;box-shadow:0 6px 16px #13284930;
+}
+.badge.won:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 25%,var(--tint),transparent 74%);opacity:.43}
+.badge.won span,.badge.won small{color:#dcecff}
+.badge.won small svg{color:var(--tint)}
+.badge.won .medal-core{
+ width:62px;padding:0;border:none;overflow:hidden;
+ background:linear-gradient(140deg,white,var(--tint) 35%,#fff9 70%,var(--tint));
+ box-shadow:0 0 16px var(--tint),0 6px 12px #0006,inset 1px 2px 3px #fff;
+}
+.member-card .badge.won .medal-core{width:46px}
+.badge.won .medal-core svg{width:52%;height:52%}

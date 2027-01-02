@@ -5,7 +5,7 @@ import {tiers} from "./Rank"
 
 type Badge=ReturnType<typeof getBadges>[number]
 export type Award={id:number,badge?:Badge,rank?:number}
-const colors=["#55cfff","#6eafff","#ff8946","#ffd25e","#30e6d7","#c38aff","#ffb14d","#56eaff","#ff6c92","#c397ff","#ff733c","#ffda59"]
+export const colors=["#55cfff","#6eafff","#ff8946","#ffd25e","#30e6d7","#c38aff","#ffb14d","#56eaff","#ff6c92","#c397ff","#ff733c","#ffda59"]
 const turns=[
  "scale(.1) rotate(-18deg)","translateY(145px) scale(.24)","rotate(-70deg) scale(.25)",
  "rotateY(160deg) scale(.4)","rotateZ(190deg) scale(.08)","translateY(-320px) rotate(25deg) scale(.72)",

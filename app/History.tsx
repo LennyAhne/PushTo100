@@ -1,5 +1,6 @@
 "use client"
-import {useState} from "react"
+import {colors} from "./Unlock"
+import {useState,type CSSProperties} from "react"
 import {Activity,Award,ChartNoAxesColumn,Check,ChevronLeft,ChevronRight,Clock3,Flame,Goal,LockKeyhole,Medal,Mountain,Orbit,Rocket,Snowflake,Star,Trophy,Zap} from "lucide-react"
 import {asDate,asDay,dateLong,FIRST,format,monday,range,repsText,summarize} from "@/lib/challenge"
 type Stats=ReturnType<typeof summarize>
@@ -81,10 +82,10 @@ export function Achievements({s,now,compact=false,onReplay}:{s:ProfileStats,now:
   return <article className={compact?"member-awards":"glass awards content-in"}>
     <div className="section-head"><h2>{compact?"Abzeichen":"Deine Erfolge"}</h2><span className="tag">{badges.filter(b=>b.v>=b.goal).length} von {badges.length}</span></div>
     {!compact&&now<0&&<p className="subtle">Hol dir jetzt das Warm-up-Abzeichen. Die Jahreswertung startet am 1. Januar.</p>}
-    {onReplay&&badges.some(b=>b.v>=b.goal)&&<p className="subtle">Tippe auf eine goldene Medaille, um die Animation erneut zu sehen.</p>}
+    {onReplay&&badges.some(b=>b.v>=b.goal)&&<p className="subtle">Tippe auf eine freigeschaltete Medaille, um die Animation erneut zu sehen.</p>}
     <div className="badge-grid">
-    {badges.map(({label,desc,v,goal,Icon},i)=><div className={'badge tone'+i%4+(v>=goal?' won':'')} key={label}>
-      {onReplay&&v>=goal?<button className="medallion" aria-label={label+" erneut ansehen"} onClick={()=>onReplay(badges[i],i)}><Icon strokeWidth={2.2}/></button>:<div className="medallion"><Icon strokeWidth={2.2}/></div>}
+    {badges.map(({label,desc,v,goal,Icon},i)=><div className={'badge tone'+i%4+(v>=goal?' won':'')} key={label} style={v>=goal?{"--tint":colors[i]} as CSSProperties:undefined}>
+      {v>=goal?onReplay?<button className="medallion medal-core" aria-label={label+" erneut ansehen"} onClick={()=>onReplay(badges[i],i)}><Icon strokeWidth={1.7}/></button>:<div className="medallion medal-core"><Icon strokeWidth={1.7}/></div>:<div className="medallion"><Icon strokeWidth={2.2}/></div>}
       <strong>{label}</strong><span>{desc}</span>
       {v>=goal?<small><Check size={14}/> Freigeschaltet</small>:<small><LockKeyhole size={12}/>{v.toLocaleString('de-DE')} / {goal.toLocaleString('de-DE')}</small>}
     </div>)}
